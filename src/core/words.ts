@@ -266,9 +266,23 @@ export function story(a: Analysis, game: Game, me: Color): Story {
   if (outcome === 'loss' && peak >= 80) lines.push('L’avevi in mano: a un certo punto stavi vincendo.');
   else if (outcome === 'win' && low <= 20) lines.push('L’hai ribaltata: a un certo punto eri quasi perso.');
   else if (outcome === 'draw' && peak >= 90) lines.push('Era vinta, ed è finita patta.');
+  const base = +(game.tc?.match(/^\d+/)?.[0] ?? 0), clocks = a.plies.filter((p, i) => moverOf(a, i) === me && p.clock !== undefined), left = clocks[clocks.length - 1]?.clock;
+  if (outcome === 'loss' && base >= 180 && left !== undefined && left > base * 0.6 && clocks.length > 8)
+    lines.push(`Hai perso con ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} ancora sull'orologio: il tempo per pensare c'era.`);
   const mineBad = a.plies.map((p, i) => ({ p, i })).filter(({ p, i }) => moverOf(a, i) === me && isSerious(p.cls) && p.tags.length);
   const worst = mineBad.sort((x, y) => y.p.loss - x.p.loss || x.i - y.i)[0];
   if (!mineBad.length) lines.push('Nessun errore grave da parte tua.');
   return { lines, turning, lesson: worst ? { tag: worst.p.tags.find((t) => t !== 'far')!, ply: worst.i + 1 } : null };
 }
 export { al2, between, other, type Line };
+
+/** PGN con i commenti dentro, da aprire in qualsiasi programma di scacchi. */
+export function annotated(a: Analysis, g: Game, me: Color): string {
+  const NAG: Partial<Record<Cls, string>> = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', miss: '?', blunder: '??' };
+  const head = { White: g.white, Black: g.black, Result: /^[01]/.test(g.result) ? g.result : '*', ...(g.url && { Link: g.url }), Annotator: 'Secondo' };
+  const out = a.plies.map((p, i) => {
+    const w = moverOf(a, i) === 'w', nt = isBad(p.cls) || p.cls === 'brilliant' || p.cls === 'great' ? ` {${note(a, i + 1, me).text.join(' ').replace(/[{}]/g, '')}}` : '';
+    return `${w || i === 0 ? `${moveNo(a, i)}${w ? '.' : '...'} ` : ''}${p.san}${NAG[p.cls] ?? ''}${nt}`;
+  });
+  return Object.entries(head).map(([k, v]) => `[${k} "${v}"]`).join('\n') + '\n\n' + out.join(' ') + ' ' + head.Result;
+}

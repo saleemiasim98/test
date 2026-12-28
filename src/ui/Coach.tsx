@@ -1,8 +1,11 @@
-import { fenAt } from '../core/game';
-import { foeName, pc, type Habit, type Mood, type Ref } from '../core/coach';
-import { HABIT, note } from '../core/words';
-import { analyses, analyzeMany, batch, games, go, goal, habitsNow, items, mine, moodNow, profileNow } from '../store';
+import { fenAt, sanOf } from '../core/game';
+import { compare, foeName, ilPc, pc, type Snapshot, type Habit, type Mood, type Ref } from '../core/coach';
+import { useState } from 'preact/hooks';
+import { sqIdx } from '../core/board';
+import { HABIT, itSan, note, sayMove, type Demo } from '../core/words';
+import { analyses, analyzeMany, batch, book, booking, games, go, goal, habitsNow, items, mine, moodNow, oldOnes, profileNow, studyOpenings } from '../store';
 import { Board } from './Board';
+import { DemoSteps, useDemo } from './Demo';
 import { Bar, day, Empty } from './bits';
 
 export function Minis({ refs, max = 4 }: { refs: Ref[]; max?: number }) {
@@ -43,6 +46,8 @@ export function Coach() {
           <Minis refs={p.lost.refs} />
         </section>
       )}
+      {mine.value.length >= 8 && <Rut />}
+      <Then />
       {m && <Head m={m} />}
       {p && (
         <section>
@@ -60,6 +65,68 @@ export function Coach() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Le mosse d'apertura sbagliate che ripeti. */
+function Rut() {
+  const b = book.value, [open, setOpen] = useState<number | null>(null), fresh = mine.value.length - (b?.n ?? 0);
+  return (
+    <section>
+      <h2>{b?.list.length ? 'Gli errori di apertura che ripeti' : 'Cerca gli errori di apertura che ripeti'}</h2>
+      <p>{!b ? 'Prendo tutte le tue partite, trovo le posizioni in cui torni sempre e controllo cosa ci giochi. Correggerne una sola vale per tutte le prossime volte.' : b.list.length ? `Su ${b.n} partite. Correggerne uno vale per tutte le prossime volte.` : `Su ${b.n} partite non ripeti nessuna mossa d'apertura davvero sbagliata. Ottimo segno.`}</p>
+      {b?.list.map((v, i) => <Spot key={v.fen + v.usual.uci} v={v} open={open === i} toggle={() => setOpen(open === i ? null : i)} />)}
+      {(!b || fresh >= 10 || booking.value) && <button class={'btn' + (b ? '' : ' main')} disabled={!!booking.value} onClick={studyOpenings}>{booking.value ?? (b ? 'Ricontrolla con le partite nuove' : 'Cercali adesso')}</button>}
+    </section>
+  );
+}
+function Spot({ v, open, toggle }: { v: NonNullable<typeof book.value>['list'][0]; open: boolean; toggle: () => void }) {
+  const [demo, setDemo] = useState<Demo | null>(null), d = useDemo(demo, v.me), best = itSan(sanOf(v.fen, v.best)), usual = itSan(v.usual.san);
+  const ar = (u: string, kind: 'good' | 'bad') => ({ from: sqIdx(u.slice(0, 2)), to: sqIdx(u.slice(2, 4)), kind });
+  return (
+    <article class="spot">
+      <Board fen={demo ? d.fen : v.fen} view={v.me} last={demo ? d.uci : null} small shapes={demo ? [] : [ar(v.usual.uci, 'bad'), ar(v.best, 'good')]} />
+      <div>
+        <h3>Qui giochi {usual}, ma è meglio {best}</h3>
+        <p>Ci sei arrivato {v.n} volte con il {v.me === 'w' ? 'Bianco' : 'Nero'} e {v.usual.n} volte hai scelto {usual}, raccogliendo {ilPc(v.usual.score)} dei punti. {sayMove(v.fen, v.best, v.me)}: questa è quella da ricordare.</p>
+        {demo ? <DemoSteps demo={d} title="" tone={demo.tone} close="Chiudi" onClose={() => setDemo(null)} /> : (
+          <div class="row">
+            <button class="btn tone-bad" onClick={() => setDemo({ label: '', start: v.fen, ucis: [v.usual.uci, ...v.reply.slice(0, 4)], tone: 'bad' })}>Perché {usual} non va</button>
+            <button class="btn tone-good" onClick={() => setDemo({ label: '', start: v.fen, ucis: v.pv.slice(0, 5), tone: 'good' })}>Come si gioca {best}</button>
+          </div>
+        )}
+        <button class="link" aria-expanded={open} onClick={toggle}>Come ci arrivi</button>
+        {open && <p>{v.path.map((s, i) => (i % 2 ? '' : `${i / 2 + 1}. `) + itSan(s)).join(' ')}</p>}
+      </div>
+    </article>
+  );
+}
+
+/** Com'eri, come sei. */
+function Then() {
+  const c = compare(items.value);
+  if (!c) return oldOnes.value.length >= 5 && !batch.value ? (
+    <section><h2>Com'eri, come sei</h2><p>Hai partite di qualche settimana fa mai analizzate. Le guardo e ti dico cosa è cambiato davvero.</p><button class="btn" onClick={() => analyzeMany(oldOnes.value)}>Analizza {oldOnes.value.length} partite vecchie</button></section>
+  ) : null;
+  const [a, b] = c, rows: [string, (s: Snapshot) => number | null, (n: number) => string, boolean, number][] = [
+    ['Punteggio medio', (s) => s.rating, (n) => String(n), true, 10],
+    ['Precisione', (s) => s.acc, (n) => Math.round(n) + '%', true, 1.5],
+    ['Errori gravi a partita', (s) => s.errors, (n) => n.toFixed(1).replace('.', ','), false, 0.3],
+    ['Pezzi regalati a partita', (s) => s.gifts, (n) => n.toFixed(1).replace('.', ','), false, 0.2],
+    ['Partite con arrocco', (s) => s.castled, pc, true, 0.08],
+  ];
+  return (
+    <section>
+      <h2>Com'eri, come sei</h2>
+      <div class="scroll"><table class="ops then"><thead><tr><th /><th>{day(a.from)} – {day(a.to)}</th><th>{day(b.from)} – {day(b.to)}</th><th /></tr></thead>
+        <tbody>{rows.map(([n, f, show, up, eps]) => {
+          const x = f(a), y = f(b);
+          if (x === null || y === null) return null;
+          const d = (y - x) * (up ? 1 : -1);
+          return <tr key={n}><td>{n}</td><td>{show(x)}</td><td><strong>{show(y)}</strong></td><td class={Math.abs(d) < eps ? 'soft' : d > 0 ? 'ok' : 'no'}>{Math.abs(d) < eps ? 'come prima' : d > 0 ? 'meglio' : 'peggio'}</td></tr>;
+        })}</tbody></table></div>
+      <p class="soft">{a.n} partite per parte: un'indicazione, non una sentenza.</p>
+    </section>
   );
 }
 

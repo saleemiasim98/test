@@ -55,6 +55,10 @@ export function mood(games: Game[]): Mood | null {
 }
 
 export const pc = (x: number) => Math.round(x * 100) + '%';
+/** Percentuale con l'articolo giusto: il 40%, lo 0%, l'80%. */
+const vowel = (n: number) => n === 8 || n === 11 || (n >= 80 && n < 90);
+export const ilPc = (x: number) => { const n = Math.round(x * 100); return (n === 0 ? 'lo ' : vowel(n) ? "l'" : 'il ') + n + '%'; };
+export const nelPc = (x: number) => { const n = Math.round(x * 100); return (n === 0 ? 'nello ' : vowel(n) ? "nell'" : 'nel ') + n + '%'; };
 export type Light = { color: 'red' | 'yellow' | 'green'; title: string; why: string };
 /** Conviene giocare adesso? Risponde solo con i numeri di chi chiede. */
 export function light(m: Mood, now = Date.now() / 1000): Light {
@@ -63,10 +67,10 @@ export function light(m: Mood, now = Date.now() / 1000): Light {
   if (fresh && m.streak >= 2)
     return {
       color: 'red', title: `${m.streak} sconfitte di fila: adesso stacca`,
-      why: tiltKnown ? `Dopo due sconfitte di fila raccogli il ${pc(m.tilt.score)} dei punti. Quando sei fresco, il ${pc(m.calm.score)}.` : 'Dopo due sconfitte di fila si gioca per rifarsi, non per giocare bene. Un’ora di pausa e riparti pulito.',
+      why: tiltKnown ? `Dopo due sconfitte di fila raccogli ${ilPc(m.tilt.score)} dei punti. Quando sei fresco, ${ilPc(m.calm.score)}.` : 'Dopo due sconfitte di fila si gioca per rifarsi, non per giocare bene. Un’ora di pausa e riparti pulito.',
     };
   if (here.n >= 12 && m.all.score - here.score >= 0.08)
-    return { color: 'yellow', title: `${slot.name}: non è la tua ora migliore`, why: `Tra le ${slot.hours} raccogli il ${pc(here.score)} dei punti (${here.n} partite), contro il ${pc(m.all.score)} in totale. Meglio un allenamento.` };
+    return { color: 'yellow', title: `${slot.name}: non è la tua ora migliore`, why: `Tra le ${slot.hours} raccogli ${ilPc(here.score)} dei punti (${here.n} partite), contro ${ilPc(m.all.score)} in totale. Meglio un allenamento.` };
   if (fresh && m.streak === 1) return { color: 'yellow', title: 'Hai appena perso: prima guardala', why: 'Rivedi quella partita, poi gioca la prossima. Se perdi anche quella, fermati.' };
   const best = [...m.slots].filter((s) => s.r.n >= 12).sort((a, b) => b.r.score - a.r.score)[0];
   return {
@@ -164,8 +168,8 @@ export function profile(items: Item[]): Profile | null {
   const cr = castled / N, qr = queen / N, keep = won.n ? won.kept / won.n : 1, back = saved.n ? saved.done / saved.n : 0;
   const axes: Axis[] = [
     { name: 'Contatto', low: 'Manovra', high: 'Attacca', at: clamp(aggr, 0.18, 0.42), fact: `${Math.round(aggr * 100)} mosse su 100 sono scacchi o prese` },
-    { name: 'Re', low: 'Al centro', high: 'Al sicuro', at: cr, fact: castled ? `arrocchi nel ${pc(cr)} delle partite, in media alla mossa ${Math.round(castleAt / castled)}` : 'non arrocchi quasi mai' },
-    { name: 'Donna', low: 'Esce presto', high: 'Aspetta', at: 1 - qr, fact: `esce nelle prime 5 mosse nel ${pc(qr)} delle partite` },
+    { name: 'Re', low: 'Al centro', high: 'Al sicuro', at: cr, fact: castled ? `arrocchi ${nelPc(cr)} delle partite, in media alla mossa ${Math.round(castleAt / castled)}` : 'non arrocchi quasi mai' },
+    { name: 'Donna', low: 'Esce presto', high: 'Aspetta', at: 1 - qr, fact: `esce nelle prime 5 mosse ${nelPc(qr)} delle partite` },
     ...(med !== null ? [{ name: 'Ritmo', low: 'Istinto', high: 'Calcolo', at: clamp(med, 2, 15), fact: `di solito pensi ${Math.round(med)} secondi per mossa` }] : []),
     ...(won.n >= 3 ? [{ name: 'Chiusura', low: 'Lascia scappare', high: 'Chiude', at: keep, fact: `quando stai vincendo, vinci davvero ${won.kept} volte su ${won.n}` }] : []),
     ...(saved.n >= 3 ? [{ name: 'Rimonta', low: 'Cede', high: 'Lotta', at: clamp(back, 0, 0.5), fact: `quando sei quasi perso, ti salvi ${saved.done} volte su ${saved.n}` }] : []),
@@ -279,3 +283,25 @@ export function basicFen(pieces: string): string {
   }
 }
 export { colorOf, other };
+
+// ---------------------------------------------------------------- com'eri, come sei
+export type Snapshot = { from: number; to: number; n: number; rating: number | null; acc: number; errors: number; gifts: number; castled: number };
+function snap(xs: Item[]): Snapshot {
+  let e = 0, gi = 0, c = 0;
+  for (const { g, a } of xs) {
+    a.plies.forEach((p, i) => {
+      if (moverOf(a, i) !== g.me) return;
+      if (isSerious(p.cls)) e++, p.tags.some((t) => t === 'enprise' || t === 'ignored' || t === 'poison' || t === 'opened' || t === 'undefended') && gi++;
+    });
+    if (a.plies.some((p, i) => moverOf(a, i) === g.me && p.san.startsWith('O-O'))) c++;
+  }
+  const r = xs.map((x) => myRating(x.g)).filter((x): x is number => !!x);
+  return { from: xs[0].g.end, to: xs[xs.length - 1].g.end, n: xs.length, rating: r.length ? Math.round(mean(r)) : null, acc: mean(xs.map(({ g, a }) => a.acc[g.me!])), errors: e / xs.length, gifts: gi / xs.length, castled: c / xs.length };
+}
+/** Le partite analizzate più vecchie contro le più recenti. Serve almeno una settimana di distanza. */
+export function compare(items: Item[]): [Snapshot, Snapshot] | null {
+  const xs = items.filter((x) => x.g.end).sort((a, b) => a.g.end - b.g.end), k = Math.min(15, Math.floor(xs.length / 2));
+  if (k < 5) return null;
+  const old = snap(xs.slice(0, k)), now = snap(xs.slice(-k));
+  return now.from - old.to >= 6 * 86400 ? [old, now] : null;
+}

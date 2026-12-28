@@ -5,8 +5,8 @@ import { getLive } from '../core/engine';
 import { analyze, evAt, fenAt, forSide, isSerious, linesAt, moveNo, moverOf, sanOf, winAt, type Analysis, type Cls, type Game, type Tag } from '../core/game';
 import { foeName, twins } from '../core/coach';
 import { planFor } from '../core/openings';
-import { CLS, evText, HABIT, itSan, keyMoments, note, story, type Demo, type Shape } from '../core/words';
-import { analyses, ensure, failed, games, go, items, job, ready, voice } from '../store';
+import { annotated, CLS, evText, HABIT, itSan, keyMoments, note, story, type Demo, type Shape } from '../core/words';
+import { analyses, ensure, failed, games, go, items, job, ready, say, voice } from '../store';
 import { knockSan, speak } from './audio';
 import { Board } from './Board';
 import { DemoSteps, useDemo } from './Demo';
@@ -264,6 +264,7 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
         <div class="row foot">
           {ply < n && new Chess(fenAt(a, ply)).moves().length > 0 && <button class="btn" onClick={() => go(`gioca/${g.id}/${ply}/${me}`)}><Icon n="sword" />Rigioca da qui</button>}
           {g.url && <a class="btn" href={g.url} target="_blank" rel="noreferrer">Apri su chess.com</a>}
+          <button class="btn" onClick={() => navigator.clipboard.writeText(annotated(a, g, me)).then(() => say('PGN commentato copiato'), () => say('Il browser non permette di copiare', true))}>Copia PGN commentato</button>
           <button class="btn" aria-pressed={voice.value === 'on'} onClick={() => (voice.value = voice.value === 'on' ? 'off' : 'on')}><Icon n={voice.value === 'on' ? 'sound' : 'mute'} />Voce {voice.value === 'on' ? 'accesa' : 'spenta'}</button>
         </div>
       </section>

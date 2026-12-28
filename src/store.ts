@@ -3,6 +3,7 @@ import * as db from './core/db';
 import { download, readShare } from './core/chesscom';
 import { analyze, gameFromPgn, splitPgns, VERSION, type Analysis, type Game, type Quality } from './core/game';
 import { getPool } from './core/engine';
+import { badHabits, type Verdict } from './core/home';
 import { drills, mood, profile, habits, type Item } from './core/coach';
 
 const ls = {
@@ -214,5 +215,31 @@ export async function eraseAll() {
   analyses.value = new Map();
   cards.value = new Map();
   eyeRuns.value = [];
+  book.value = null;
+  ls.set('book', 'null');
   nick.value = '';
 }
+
+// ---- abitudini d'apertura
+export const book = signal<{ at: number; n: number; list: Verdict[] } | null>(null);
+try { book.value = JSON.parse(ls.get('book', 'null')); } catch { /* vecchio formato */ }
+export const booking = signal<string | null>(null);
+export async function studyOpenings() {
+  if (booking.value) return;
+  booking.value = 'Cerco le posizioni in cui torni sempre';
+  await new Promise((r) => setTimeout(r, 30));
+  try {
+    const gs = mine.value.filter((g) => g.timeClass !== 'daily').slice(0, 300);
+    const list = await badHabits(gs, getPool(), { onStep: (d, n) => (booking.value = `Posizione ${d} di ${n}`) });
+    book.value = { at: Date.now(), n: gs.length, list };
+    ls.set('book', JSON.stringify(book.value));
+  } catch (e) {
+    say('Non riesco a studiare le aperture: ' + (e as Error).message, true);
+  }
+  booking.value = null;
+}
+/** Analizza 10 partite di almeno tre settimane fa, per avere un metro di paragone. */
+export const oldOnes = computed(() => {
+  const now = mine.value[0]?.end ?? 0, old = mine.value.filter((g) => g.end && now - g.end > 21 * 86400);
+  return old.slice(0, 40).filter((g) => !analyses.value.has(g.id)).slice(0, 10).map((g) => g.id);
+});

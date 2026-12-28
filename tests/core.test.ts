@@ -2,8 +2,9 @@ import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { apply, bestCaptureOf, exchange, hanging, openedLines, parseBoard, pinsBy, sqIdx, sqName } from '../src/core/board';
 import { readShare } from '../src/core/chesscom';
-import { BASICS, basicFen, light, mood } from '../src/core/coach';
-import { causeOf, gameFromPgn, humanMove, parsePgn, splitPgns, type Game } from '../src/core/game';
+import { BASICS, basicFen, compare, ilPc, light, mood, type Item } from '../src/core/coach';
+import { badHabits, spots } from '../src/core/home';
+import { analyze, causeOf, gameFromPgn, humanMove, parsePgn, splitPgns, type Game } from '../src/core/game';
 import { openingAt } from '../src/core/openings';
 import { itSan, sayMove } from '../src/core/words';
 
@@ -91,5 +92,20 @@ describe('istruttore', () => {
       expect(c.isGameOver()).toBe(false);
       expect(c.inCheck()).toBe(false);
     }
+  });
+  it('mette l’articolo giusto davanti alle percentuali', () => expect([0, 0.08, 0.4, 0.8].map(ilPc)).toEqual(['lo 0%', "l'8%", 'il 40%', "l'80%"]));
+  it('confronta le partite vecchie con le recenti solo se sono distanti', async () => {
+    const eng = { go: async (fen: string) => ({ fen, depth: 1, lines: [{ pv: [new Chess(fen).moves({ verbose: true })[0].lan], ev: { cp: 0 } }] }) };
+    const a = await analyze({ id: 'x', pgn: '1. e4 e5 2. Nf3 Nc6 1-0' }, eng);
+    const at = (d: number, i: number): Item => ({ g: game(i, 1.79e9 + d * 86400 + i, 'win'), a });
+    const near = Array.from({ length: 12 }, (_, i) => at(0, i));
+    expect(compare(near)).toBeNull();
+    expect(compare([...near, ...Array.from({ length: 12 }, (_, i) => at(30, i))])).not.toBeNull();
+  });
+  it('trova la stessa mossa d’apertura sbagliata più volte', async () => {
+    const gs = Array.from({ length: 4 }, (_, i) => ({ ...game(i, 1.79e9 + i, 'loss'), me: 'b' as const, pgn: '[White "a"]\n\n1. e4 {[%clk 0:09:59]} e5 {[%clk 0:09:58]} 2. Qh5 g6 3. Qxe5+ Be7 0-1' }));
+    expect(spots(gs)[0]).toMatchObject({ n: 4, me: 'b' });
+    const eng = { go: async (fen: string) => ({ fen, depth: 1, lines: [{ pv: [fen.includes('ppp1ppp/8/4p2Q') ? 'b8c6' : 'a2a3'], ev: { cp: fen.includes('6p1/4p2Q') ? 500 : 0 } }] }) };
+    expect((await badHabits(gs, eng))[0]).toMatchObject({ best: 'b8c6', usual: { san: 'g6', n: 4 } });
   });
 });

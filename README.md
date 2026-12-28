@@ -2,7 +2,7 @@
 
 Rivede le tue partite di scacchi e ti spiega **perché** una mossa era sbagliata, in italiano e sulla scacchiera.
 
-![La revisione di una partita](docs/revisione.png)
+![La revisione di una partita](media/revisione.png)
 
 ## Usarlo
 
@@ -18,6 +18,8 @@ Inserisci il tuo nickname di chess.com, oppure incolla un PGN.
 - **Film.** Racconta la partita a voce e si ferma dove conta.
 - **Lente.** Pezzi in pericolo, linee appena aperte, controllo delle case.
 - **Istruttore.** Errori ordinati per quanto ti costano, stile di gioco, resa per fascia oraria e dopo due sconfitte di fila.
+- **Errori di apertura che ripeti.** Trova le posizioni in cui torni sempre e la mossa sbagliata che ci giochi ogni volta.
+- **Com'eri, come sei.** Confronta le partite vecchie con le recenti.
 - **Conviene giocare adesso?** Un semaforo basato sui tuoi risultati.
 - **Allenamento.** I tuoi errori a ripetizione distanziata, *Colpo d'occhio* sui pezzi in presa, le partite vinte da richiudere e i finali di base.
 
@@ -29,7 +31,7 @@ Partite e analisi restano nel browser. L'unico servizio esterno è l'API pubblic
 npm install
 npm run dev     # sviluppo
 npm test        # prove
-npm run build   # dist/ (sito) e release/Secondo.html (file unico)
+npm run build   # docs/ (sito) e release/Secondo.html (file unico)
 ```
 
 Preact, TypeScript, Vite. La logica è in `src/core`, l'interfaccia in `src/ui`.
@@ -37,3 +39,7 @@ Preact, TypeScript, Vite. La logica è in `src/core`, l'interfaccia in `src/ui`.
 ## Licenze
 
 Codice GPL-3.0, come [Stockfish.js](https://github.com/nmrugg/stockfish.js), il motore incluso. Pezzi di Colin M.L. Burnett (GPL/CC BY-SA). Nomi delle aperture da [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Carattere Archivo (OFL). Progetto non collegato a chess.com.
+
+## Metterlo online
+
+Il sito pronto è in `docs/`. Su GitHub: *Settings → Pages → Deploy from a branch → main → /docs → Save*. Da Chrome su Android si può poi installare come app: compare nel menu *Condividi* di chess.com e apre direttamente la partita.
