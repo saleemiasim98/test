@@ -12,6 +12,8 @@ export const versus = (g: Game) => (g.me ? foeName(g) : `${g.white} – ${g.blac
 export { myRating };
 
 const ICON: Record<string, string> = {
+  mic: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4',
+  talk: 'M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5',
   first: 'M6 5v14M19 5l-9 7 9 7z', prev: 'M16 5l-9 7 9 7z', next: 'M8 5l9 7-9 7z', last: 'M18 5v14M5 5l9 7-9 7z', flip: 'M7 4v14l-3-3M17 20V6l3 3',
   play: 'M8 5l11 7-11 7z', stop: 'M7 7h10v10H7z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', back: 'M10 5l-6 7 6 7M4 12h16',
   sword: 'M5 19l4-4M14 4h6v6L9 21l-6-6z', sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4', sync: 'M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5',
