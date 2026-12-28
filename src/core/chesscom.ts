@@ -51,7 +51,7 @@ export async function download(nick: string, max: number, known: Set<string>, on
   return out;
 }
 
-/** "Mastersaso98 vs L_hllgr - https://www.chess.com/live/game/188218137186" */
+/** Testo di condivisione: "Anna vs Bruno - https://www.chess.com/live/game/123456789" */
 export function readShare(text: string): { id: string; names: string[] } | null {
   const m = text.match(/chess\.com\/(?:[a-z]{2}\/)?(?:analysis\/)?(?:live\/|daily\/)?(?:game\/)?(?:live\/|daily\/)?(\d{6,})/);
   if (!m) return null;
