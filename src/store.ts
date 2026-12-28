@@ -1,5 +1,6 @@
 import { computed, effect, signal } from '@preact/signals';
 import * as db from './core/db';
+import type { Choice } from './core/cast';
 import { inClaude } from './platform';
 import { download, readShare } from './core/chesscom';
 import { analyze, gameFromPgn, splitPgns, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
@@ -24,8 +25,7 @@ export const nick = saved<string>('nick', '');
 export const theme = saved<'auto' | 'dark' | 'light'>('theme', 'auto');
 export const sound = saved<'on' | 'off'>('sound', 'on');
 export const voice = saved<'on' | 'off'>('voice', 'on');
-export const voiceName = saved<string>('voiceName', '');
-export const claudeVoice = saved<string>('claudeVoice', '');
+export const cast = saved<Choice>('cast', 'tutti');
 export const rate = saved<string>('rate', '1.05');
 export const goal = saved<string>('goal', '1000');
 effect(() => {
@@ -208,12 +208,15 @@ export async function ensure(id: string) {
     if (job.value?.id === id) job.value = null;
   }
 }
+/** Durante una lezione a voce le analisi in coda aspettano: il processore serve a parlare. */
+export const hold = signal(false);
 export async function analyzeMany(ids: string[]) {
   const todo = ids.filter((i) => !analyses.value.has(i));
   if (!todo.length || batch.value) return;
   ctl = new AbortController();
   batch.value = { done: 0, total: todo.length };
   for (const id of todo) {
+    while (hold.value && !ctl.signal.aborted) await new Promise((ok) => setTimeout(ok, 400));
     if (ctl.signal.aborted) break;
     try {
       await analyzeOne(id, 'fast', ctl.signal);

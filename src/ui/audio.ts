@@ -1,6 +1,9 @@
+import { signal } from '@preact/signals';
+import { CAST, delivery, line, sentences, whoFor, type Line, type Scene, type Who } from '../core/cast';
 import { spoken } from '../core/tutor';
 import { inClaude, tts } from '../platform';
-import { claudeVoice, rate, sound, voice, voiceName } from '../store';
+import { cast, phrase, rate, sound, voice } from '../store';
+import { forget, neural, RATE, render, warm } from '../voice/neural';
 let ctx: AudioContext | null = null;
 /** Un tocco di legno, sintetizzato: niente file audio da scaricare. */
 export function knock(kind: 'move' | 'take' | 'check' | 'good' | 'bad' = 'move') {
@@ -28,61 +31,136 @@ export function knock(kind: 'move' | 'take' | 'check' | 'good' | 'bad' = 'move')
 }
 export const knockSan = (san: string) => knock(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'take' : 'move');
 
+/** Chi sta parlando adesso: gli avatar muovono la bocca guardando qui. */
+export const talking = signal<Who | null>(null);
+
+// ---- voci del browser: si usano da sole solo quelle davvero naturali (Edge su Windows ne ha). Le altre suonano da robot, meglio leggere.
 let voices: SpeechSynthesisVoice[] = [];
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-const load = () => (voices = synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('it')) ?? []);
+export const natural = signal(0);
+const load = () => {
+  voices = synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('it') && /natural|neural|premium|enhanced/i.test(v.name)) ?? [];
+  natural.value = voices.length;
+};
 load();
 synth?.addEventListener?.('voiceschanged', load);
-/** Voci italiane, dalla più naturale alla più robotica. */
-export function italian(): SpeechSynthesisVoice[] {
-  if (!voices.length) load();
-  const rank = (v: SpeechSynthesisVoice) => (/natural|neural|premium|enhanced/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : v.localService ? 3 : 2);
-  return [...voices].sort((a, b) => rank(a) - rank(b));
+const MALE = /diego|giuseppe|benigno|calimero|cataldo|gianni|lisandro|rinaldo|cosimo|luca|marcello/i;
+function browserVoice(who: Who) {
+  const same = voices.filter((v) => MALE.test(v.name) === CAST[who].male), list = same.length ? same : voices;
+  return list[(Object.keys(CAST) as Who[]).filter((k) => CAST[k].male === CAST[who].male).indexOf(who) % list.length];
 }
-const current = () => italian().find((v) => v.name === voiceName.value) ?? italian()[0];
-export const hush = () => (synth?.cancel(), tts.value?.stop());
-/** C'è una voce che può parlare adesso? */
-export const canTalk = () => !!tts.value || italian().length > 0;
 
-/** Legge ad alta voce, una frase alla volta (i browser tagliano i testi lunghi). Senza voce aspetta il tempo di lettura. */
-export async function speak(text: string, signal: AbortSignal): Promise<void> {
-  const wait = (ms: number) => new Promise<void>((ok) => {
-    const t = setTimeout(ok, ms);
-    signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
+/** Da dove esce la voce in questo momento. */
+export const source = (): 'claude' | 'neural' | 'browser' | null => (tts.value ? 'claude' : neural.value.s === 'ready' ? 'neural' : !inClaude && natural.value ? 'browser' : null);
+export const canTalk = () => source() !== null;
+
+let playing: AudioBufferSourceNode | null = null;
+export const hush = () => {
+  synth?.cancel();
+  tts.value?.stop();
+  try { playing?.stop(); } catch { /* già finita */ }
+};
+/** Da chiamare al primo clic: i browser lasciano partire il suono solo dopo un gesto. */
+export const unlock = () => { try { ctx ??= new AudioContext(); void ctx.resume(); } catch { /* niente audio */ } };
+
+const wait = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => {
+  if (signal.aborted) return ok();
+  const t = setTimeout(ok, ms);
+  signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
+});
+/** Suona una frase e muove la bocca dell'avatar col volume vero. */
+function play(w: Float32Array<ArrayBuffer>, reel: number, signal: AbortSignal): Promise<void> {
+  return new Promise((ok) => {
+    unlock();
+    if (!ctx || signal.aborted) return ok();
+    const b = ctx.createBuffer(1, w.length, RATE), s = ctx.createBufferSource(), an = ctx.createAnalyser(), buf = new Float32Array(512);
+    b.copyToChannel(w, 0);
+    s.buffer = b;
+    s.playbackRate.value = reel;
+    an.fftSize = 512;
+    s.connect(an).connect(ctx.destination);
+    let live = true, y = 0;
+    const lips = () => {
+      if (!live) return;
+      an.getFloatTimeDomainData(buf);
+      let e = 0;
+      for (const v of buf) e += v * v;
+      y = y * 0.5 + Math.min(1, Math.sqrt(e / buf.length) * 7) * 0.5;
+      document.querySelectorAll<HTMLElement>('.av.on').forEach((x) => x.style.setProperty('--mouth', y.toFixed(2)));
+      requestAnimationFrame(lips);
+    };
+    const end = () => {
+      if (!live) return;
+      live = false;
+      clearTimeout(limit);
+      signal.removeEventListener('abort', cut);
+      if (playing === s) playing = null;
+      ok();
+    };
+    const cut = () => { try { s.stop(); } catch { /* già finita */ } end(); };
+    const limit = setTimeout(end, (w.length / RATE / reel) * 1000 + 1500); // se l'audio è bloccato non si resta appesi
+    signal.addEventListener('abort', cut, { once: true });
+    s.onended = end;
+    playing = s;
+    s.start();
+    lips();
   });
-  if (voice.value === 'on' && tts.value) {
-    // voce di Claude: tutta la battuta in una lettura sola, più naturale
-    const t = tts.value, stop = () => t.stop();
-    signal.addEventListener('abort', stop, { once: true });
-    try {
-      await t.speak(spoken(text).slice(0, 1990), { rate: Math.max(0.7, Math.min(1.5, +rate.value || 1.05)), ...(claudeVoice.value && { voice: claudeVoice.value }) });
-      return;
-    } catch {
-      if (signal.aborted) return;
-    } finally {
-      signal.removeEventListener('abort', stop);
-    }
-  }
-  const v = voice.value === 'on' && !inClaude ? current() : undefined;
-  if (!v || !synth) return wait(700 + text.length * 42);
-  for (const part of spoken(text).match(/[^.!?:]+[.!?:]*/g) ?? []) {
-    if (signal.aborted) return;
-    if (!part.trim()) continue;
-    await new Promise<void>((ok) => {
-      const u = new SpeechSynthesisUtterance(part.trim()), limit = setTimeout(done, 4000 + part.length * 130);
-      function done() {
-        clearTimeout(limit);
-        signal.removeEventListener('abort', stop);
-        ok();
-      }
-      const stop = () => (synth!.cancel(), done());
+}
+const read = (text: string, signal: AbortSignal) => wait(700 + text.length * 42, signal);
+
+/** Dice una battuta con la voce del personaggio. Senza voce aspetta il tempo di leggerla. */
+export async function utter(l: Line, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return;
+  const from = voice.value === 'on' ? source() : null, d = delivery(l.by, l.scene, +rate.value);
+  if (!from) return read(l.text, signal);
+  try {
+    if (from === 'claude') {
+      const t = tts.value!, stop = () => t.stop();
       signal.addEventListener('abort', stop, { once: true });
-      u.voice = v;
-      u.lang = v.lang;
-      u.rate = +rate.value || 1.05;
-      u.onend = u.onerror = done;
-      synth!.speak(u);
-    });
-    if (/[?!]$/.test(part.trim())) await wait(160);
+      talking.value = l.by;
+      try { await t.speak(spoken(l.text).slice(0, 1990), { rate: Math.max(0.7, Math.min(1.5, d.speed)), voice: CAST[l.by].tone }); } catch { if (!signal.aborted) await read(l.text, signal); } finally { signal.removeEventListener('abort', stop); }
+    } else if (from === 'neural') {
+      signal.addEventListener('abort', forget, { once: true });
+      const off = new Promise<null>((ok) => signal.addEventListener('abort', () => ok(null), { once: true }));
+      for (const p of render(l, +rate.value)) {
+        const w = await Promise.race([p, off]);
+        if (signal.aborted) break;
+        if (!w) { await wait(900, signal); continue; }
+        talking.value = l.by;
+        await play(w, d.reel, signal);
+        await wait(d.gap, signal);
+      }
+      signal.removeEventListener('abort', forget);
+    } else {
+      const v = browserVoice(l.by);
+      talking.value = l.by;
+      for (const part of sentences(l.text)) {
+        if (signal.aborted) break;
+        await new Promise<void>((ok) => {
+          const u = new SpeechSynthesisUtterance(part), limit = setTimeout(done, 5000 + part.length * 150);
+          function done() {
+            clearTimeout(limit);
+            signal.removeEventListener('abort', stop);
+            ok();
+          }
+          const stop = () => (synth!.cancel(), done());
+          signal.addEventListener('abort', stop, { once: true });
+          u.voice = v;
+          u.lang = v.lang;
+          u.rate = d.speed;
+          u.pitch = CAST[l.by].pitch;
+          u.onend = u.onerror = done;
+          synth!.speak(u);
+        });
+        await wait(d.gap, signal);
+      }
+    }
+  } finally {
+    if (talking.value === l.by) talking.value = null;
   }
 }
+/** Assegna la battuta al personaggio giusto e, a volte, gli fa aggiungere una frase sua. */
+export const stage = (scene: Scene, text: string): Line => line(cast.value, scene, text, phrase);
+/** Come sopra ma senza aggiunte: per i testi che devono restare quelli. */
+export const speak = (text: string, signal: AbortSignal, scene: Scene = 'chat') => utter({ by: whoFor(cast.value, scene), scene, text }, signal);
+export const prepare = (ls: Line[]) => { if (voice.value === 'on' && source() === 'neural') warm(ls, +rate.value); };

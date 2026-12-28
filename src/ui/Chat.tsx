@@ -6,11 +6,12 @@ import { getLive } from '../core/engine';
 import { analyze } from '../core/game';
 import { evText, note, sayMove, type Shape } from '../core/words';
 import { brain, ear, inClaude, type Msg, type Tool } from '../platform';
-import { goal, habitsNow, moodNow, profileNow, say as toast } from '../store';
-import { hush, speak } from './audio';
+import { cast, goal, habitsNow, moodNow, profileNow, say as toast } from '../store';
+import { CAST, whoFor, type Who } from '../core/cast';
+import { hush, speak, unlock } from './audio';
 import { Icon } from './bits';
 
-export type Bubble = { who: 'coach' | 'you'; text: string; more?: string };
+export type Bubble = { who: 'coach' | 'you'; text: string; more?: string; by?: Who };
 type Here = Pick<ChatCtx, 'fen' | 'me' | 'a' | 'ply' | 'g' | 'quiz'>;
 type Hands = { show: (s: Shape[]) => void; line: (fen: string, ucis: string[]) => void };
 
@@ -25,6 +26,8 @@ export function useChat(here: () => Here, hands: Hands, log0?: { log: Bubble[]; 
     q = q.trim();
     if (!q || busy) return;
     stop();
+    unlock();
+    const by = whoFor(cast.value, 'chat');
     const c = (ctl.current = new AbortController()), x: ChatCtx = { ...here(), eng: getLive(), habits: habitsNow.value, mood: moodNow.value, profile: profileNow.value, goal: +goal.value };
     set((l) => [...l, { who: 'you', text: q }]);
     setBusy(true);
@@ -35,12 +38,12 @@ export function useChat(here: () => Here, hands: Hands, log0?: { log: Bubble[]; 
       if (local) {
         text = local.text;
         if (local.shapes?.length) hands.show(local.shapes);
-        set((l) => [...l, { who: 'coach', text }]);
+        set((l) => [...l, { who: 'coach', by, text }]);
       } else if (brain.value) {
-        set((l) => [...l, { who: 'coach', text: '…' }]);
-        const put = (t: string) => set((l) => [...l.slice(0, -1), { who: 'coach', text: t }]);
+        set((l) => [...l, { who: 'coach', by, text: '…' }]);
+        const put = (t: string) => set((l) => [...l.slice(0, -1), { who: 'coach', by, text: t }]);
         const r = await brain.value(
-          [...hist.current.slice(-8), { role: 'user', content: `${PERSONA}\n\nFATTI\n${await facts(x)}\n\nDOMANDA: ${q}` }],
+          [...hist.current.slice(-8), { role: 'user', content: `${PERSONA}\n${CAST[by].persona}\n\nFATTI\n${await facts(x)}\n\nDOMANDA: ${q}` }],
           { onText: ({ text: t }) => put(t), signal: c.signal, tools: tools(x, hands), modelTier: 'default', cache: false },
         );
         text = r.text.trim();
@@ -48,14 +51,14 @@ export function useChat(here: () => Here, hands: Hands, log0?: { log: Bubble[]; 
       } else {
         text = 'Questa è una domanda da farmi con calma, e qui da solo non so risponderti bene. Posso passarla a Claude con la posizione già dentro.';
         const more = await handoff(q, x);
-        set((l) => [...l, { who: 'coach', text, more }]);
+        set((l) => [...l, { who: 'coach', by, text, more }]);
       }
       hist.current.push({ role: 'user', content: q }, { role: 'assistant', content: text });
     } catch (e) {
       if (c.signal.aborted) return;
       const code = (e as { code?: string }).code;
       text = code === 'not_granted' ? 'Per rispondere a questa mi serve il tuo permesso di chiedere a Claude. Le domande sulla posizione invece le risolvo da solo.' : code === 'rate_limited' ? 'Abbiamo parlato tanto: per un po’ posso rispondere solo sulla posizione.' : 'Mi sono perso, riprova a chiedermelo.';
-      set((l) => [...(l[l.length - 1]?.text === '…' ? l.slice(0, -1) : l), { who: 'coach', text }]);
+      set((l) => [...(l[l.length - 1]?.text === '…' ? l.slice(0, -1) : l), { who: 'coach', by, text }]);
     } finally {
       setBusy(false);
     }

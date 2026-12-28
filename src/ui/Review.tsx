@@ -10,8 +10,9 @@ import { annotated, CLS, evText, HABIT, itSan, keyMoments, note, story, type Dem
 import { analyses, ensure, failed, games, go, items, job, ready, say, voice } from '../store';
 import { inClaude } from '../platform';
 import { ChatBar, Handoff, useChat } from './Chat';
-import { knockSan, speak } from './audio';
+import { knockSan, prepare, stage, unlock, utter } from './audio';
 import { Board } from './Board';
+import { rouse } from './Cast';
 import { DemoSteps, useDemo } from './Demo';
 import { day, Empty, Icon, Mark, Res, useKeys, versus } from './bits';
 
@@ -127,15 +128,17 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
   const [drawn, setDrawn] = useState<Shape[]>([]);
   useEffect(() => setDrawn([]), [ply, branch, demo]);
   const chat = useChat(() => ({ fen, me, a: cur ? null : a, ply, g, quiz: null }), { show: setDrawn, line: (start, ucis) => (cut(), setDemo({ label: '', start, ucis, tone: 'good' })) });
+  useEffect(rouse, [voice.value]);
   // compagnia mentre scorri da solo: parla solo se c'è qualcosa da dire, e tace appena ti muovi
   useEffect(() => {
     if (!moved.current || filming || demo || branch.length || voice.value === 'off') return;
-    const c = new AbortController(), t = setTimeout(() => { const r = remark(a, ply, me); if (r) speak(r, c.signal); }, 550);
+    const c = new AbortController(), t = setTimeout(() => { const r = remark(a, ply, me); if (r) utter(stage(/^(Qui finisce|E qui)/.test(r) ? 'chat' : ['brilliant', 'great'].includes(a.plies[ply - 1].cls) || r.startsWith('Matto') ? 'praise' : 'why', r), c.signal); }, 550);
     return () => (clearTimeout(t), c.abort());
   }, [ply, filming, demo, branch, voice.value]);
 
   const runFilm = async () => {
     if (filming) return cut();
+    unlock();
     const c = (film.current = new AbortController()), s = c.signal;
     const wait = (ms: number) => new Promise<void>((ok) => { const t = setTimeout(ok, ms); s.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true }); });
     setFilming(true);
@@ -144,15 +147,23 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
       jump(0, false);
       const intro = tale.lines[0] ?? 'Ecco la partita.';
       setCaption(intro);
-      await speak(intro, s);
+      await utter(stage('open', intro), s);
     }
+    const memo = new Map<number, ReturnType<typeof stage>>(), told = (p: number) => {
+      const x = note(a, p, me);
+      if (!memo.has(p)) memo.set(p, stage(['brilliant', 'great'].includes(a.plies[p - 1].cls) ? 'praise' : 'why', [x.title + '.', ...x.text.slice(0, 2)].join(' ')));
+      return memo.get(p)!;
+    };
+    const next = keys.find((k) => k > from);
+    if (next) prepare([told(next)]);
     for (let p = from + 1; p <= n && !s.aborted; p++) {
       knockSan(a.plies[p - 1].san);
       jump(p, false);
       if (keys.includes(p)) {
-        const x = note(a, p, me), t = [x.title + '.', ...x.text.slice(0, 2)].join(' ');
-        setCaption(t);
-        await speak(t, s);
+        const l = told(p), after = keys.find((k) => k > p);
+        setCaption(l.text);
+        if (after) prepare([l, told(after)]);
+        await utter(l, s);
         await wait(300);
       } else {
         setCaption('');
@@ -162,7 +173,7 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
     if (!s.aborted) {
       const end = tale.lesson ? `Da ricordare: ${HABIT[tale.lesson.tag].ask}` : 'Partita pulita, complimenti.';
       setCaption(end);
-      await speak(end, s);
+      await utter(stage('home', end), s);
       setFilming(false);
     }
   };

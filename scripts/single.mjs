@@ -1,6 +1,8 @@
 // Crea Secondo.html: tutto il programma, motore compreso, in un file che si apre con doppio clic.
 import fs from 'node:fs';
 const d = 'docs/';
+// Vite copia anche il motore delle voci non compresso: qui si usa quello compresso in engine/
+for (const f of fs.readdirSync(d + 'assets')) if (f.endsWith('.wasm')) fs.rmSync(d + 'assets/' + f);
 let h = fs.readFileSync(d + 'index.html', 'utf8');
 const js = h.match(/src="\.\/(assets\/[^"]+\.js)"/)[1], css = h.match(/href="\.\/(assets\/[^"]+\.css)"/)[1];
 const b64 = (f) => fs.readFileSync(d + f).toString('base64');

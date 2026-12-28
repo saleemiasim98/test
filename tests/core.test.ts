@@ -1,3 +1,4 @@
+import { aloud, CAST, delivery, line, sentences, WHO } from '../src/core/cast';
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { apply, bestCaptureOf, exchange, hanging, openedLines, parseBoard, pinsBy, sqIdx, sqName } from '../src/core/board';
@@ -131,4 +132,27 @@ describe('istruttore a voce', () => {
   it('durante una domanda non rivela la soluzione', async () => expect((await answer('cosa dovrei fare?', ctx(new Chess().fen(), 'INDIZIO')))?.text).toContain('INDIZIO'));
   it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
   it('non inventa momenti in una partita pulita', async () => expect(plan(await analyze({ id: 'x', pgn: '1. Nf3 1-0' }, eng), 'w', (_, x) => x[0]).filter((b) => b.kind === 'ask')).toEqual([]));
+});
+
+describe('compagnia', () => {
+  const pick = (_: string, xs: string[]) => xs[0];
+  it('pronuncia le case per esteso e divide le frasi lunghe', () => {
+    expect(aloud('In partita hai preso con Dxh8.')).toBe('In partita hai preso con donna prende in acca otto.');
+    expect(aloud('Vai a casa, è gratis.')).toBe('Vai a casa, è gratis.');
+    const long = 'Se prendi in d5 col cavallo, lui riprende con la donna, poi tu la attacchi con l’altro cavallo, e intanto hai guadagnato un tempo per arroccare corto prima di lui.';
+    expect(sentences(long).length).toBeGreaterThan(1);
+    expect(sentences(long).join(' ')).toBe(aloud(long));
+    expect(sentences('Bene. Sì! Perché?')).toEqual(['Bene.', 'Sì!', 'Perché?']);
+  });
+  it('dà la parola a chi serve, o sempre allo stesso', () => {
+    expect(line('tutti', 'loss', 'Persa.', pick).by).toBe('bruma');
+    expect(line('tutti', 'wow', 'Esatto.', pick).by).toBe('pepe');
+    expect(line('ottone', 'wow', 'Esatto.', pick)).toEqual({ by: 'ottone', scene: 'wow', text: 'Notevole. Esatto.' });
+    for (const w of WHO) for (const xs of Object.values(CAST[w].says)) for (const s of xs) expect(s).toMatch(/[.!?]$/);
+  });
+  it('Bruma resta la più lenta e Pepe il più svelto', () => {
+    const v = WHO.map((w) => [w, delivery(w, 'chat', 1.05).speed] as const).sort((a, b) => a[1] - b[1]);
+    expect(v[0][0]).toBe('bruma');
+    expect(v[4][0]).toBe('pepe');
+  });
 });

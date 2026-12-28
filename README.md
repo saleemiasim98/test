@@ -16,6 +16,7 @@ Inserisci il tuo nickname di chess.com, oppure incolla un PGN.
 - **E se avessi giocato…** Muovi i pezzi in qualsiasi momento: valuta la tua idea e ti risponde.
 - **Mossa alla tua portata.** Se quella del motore è difficile e ce n'è una quasi uguale ma più naturale, propone quella.
 - **Istruttore a voce.** Si ferma nei momenti chiave, fa una domanda, aspetta la tua mossa e reagisce. Puoi interromperlo e chiedere, scrivendo o parlando. Dentro Claude risponde Claude, con Stockfish in mano.
+- **Cinque personaggi, cinque voci.** Viola la volpe, Bruma la lumaca (calmissima), Pepe il granchio, Ottone il gufo, Olmo l'orso. Si danno il cambio secondo il momento, oppure ne scegli uno. Le voci sono neurali, si scaricano una volta (149 MB) e girano sul dispositivo.
 - **Film.** Racconta la partita a voce e si ferma dove conta.
 - **Lente.** Pezzi in pericolo, linee appena aperte, controllo delle case.
 - **Istruttore.** Errori ordinati per quanto ti costano, stile di gioco, resa per fascia oraria e dopo due sconfitte di fila.
@@ -44,3 +45,7 @@ Codice GPL-3.0, come [Stockfish.js](https://github.com/nmrugg/stockfish.js), il 
 ## Metterlo online
 
 Il sito pronto è in `docs/`. Su GitHub: *Settings → Pages → Deploy from a branch → main → /docs → Save*. Da Chrome su Android si può poi installare come app: compare nel menu *Condividi* di chess.com e apre direttamente la partita.
+
+## Voci
+
+Il modello è [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) di Supertone Inc., licenza BigScience Open RAIL-M (con limiti d'uso), nella versione a 8 bit del progetto sherpa-onnx. Non è incluso qui: il programma lo scarica dagli archivi originali e controlla l'impronta di ogni file. Lo esegue ONNX Runtime Web (MIT), in `public/engine/ort.wasm.gz`.
