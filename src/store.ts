@@ -1,0 +1,218 @@
+import { computed, effect, signal } from '@preact/signals';
+import * as db from './core/db';
+import { download, readShare } from './core/chesscom';
+import { analyze, gameFromPgn, splitPgns, VERSION, type Analysis, type Game, type Quality } from './core/game';
+import { getPool } from './core/engine';
+import { drills, mood, profile, habits, type Item } from './core/coach';
+
+const ls = {
+  get: (k: string, d: string) => {
+    try { return localStorage.getItem('secondo.' + k) ?? d; } catch { return d; }
+  },
+  set: (k: string, v: string) => {
+    try { localStorage.setItem('secondo.' + k, v); } catch { /* memoria non disponibile */ }
+  },
+};
+function saved<T extends string>(k: string, d: T) {
+  const s = signal<T>(ls.get(k, d) as T);
+  effect(() => ls.set(k, s.value));
+  return s;
+}
+export const nick = saved<string>('nick', '');
+export const theme = saved<'auto' | 'dark' | 'light'>('theme', 'auto');
+export const sound = saved<'on' | 'off'>('sound', 'on');
+export const voice = saved<'on' | 'off'>('voice', 'on');
+export const goal = saved<string>('goal', '1000');
+effect(() => {
+  document.documentElement.dataset.theme = theme.value === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme.value;
+});
+
+// ---- indirizzi: #/partita/ID, #/allenamento, ...
+export const route = signal(location.hash.slice(2) || '');
+addEventListener('hashchange', () => {
+  route.value = location.hash.slice(2);
+  scrollTo(0, 0);
+});
+export const go = (r: string) => (location.hash = '/' + r);
+
+// ---- dati
+export const games = signal<Map<string, Game>>(new Map());
+export const analyses = signal<Map<string, Analysis>>(new Map());
+export const cards = signal<Map<string, db.Card>>(new Map());
+export const eyeRuns = signal<db.EyeRun[]>([]);
+export const ready = signal(false);
+export const toast = signal<{ text: string; bad?: boolean } | null>(null);
+let tt = 0;
+export function say(text: string, bad = false) {
+  toast.value = { text, bad };
+  clearTimeout(tt);
+  tt = window.setTimeout(() => (toast.value = null), bad ? 9000 : 4000);
+}
+
+export const gameList = computed(() => [...games.value.values()].sort((a, b) => b.end - a.end));
+export const mine = computed(() => gameList.value.filter((g) => g.me && (!nick.value || !g.owner || g.owner === nick.value.toLowerCase())));
+export const items = computed<Item[]>(() => mine.value.flatMap((g) => (analyses.value.has(g.id) ? [{ g, a: analyses.value.get(g.id)! }] : [])));
+export const moodNow = computed(() => mood(mine.value));
+export const profileNow = computed(() => profile(items.value));
+export const habitsNow = computed(() => habits(items.value));
+export const drillsNow = computed(() => drills(items.value));
+export const dueNow = computed(() => {
+  const now = Date.now(), c = cards.value;
+  return drillsNow.value.filter((d) => (c.get(d.id)?.due ?? 0) <= now).sort((a, b) => Number(c.has(b.id)) - Number(c.has(a.id)) || b.at - a.at || b.loss - a.loss);
+});
+
+export async function boot() {
+  const [g, a, c, e] = await Promise.all([db.all('games'), db.all('analyses'), db.all('cards'), db.all('eye')]);
+  games.value = new Map(g.map((x) => [x.id, x]));
+  analyses.value = new Map(a.filter((x) => x.v === VERSION).map((x) => [x.id, x]));
+  cards.value = new Map(c.map((x) => [x.id, x]));
+  eyeRuns.value = e;
+  ready.value = true;
+}
+export function addGames(xs: Game[]) {
+  const m = new Map(games.value);
+  xs.forEach((g) => m.set(g.id, { ...m.get(g.id), ...g }));
+  games.value = m;
+  db.put('games', xs.map((g) => m.get(g.id)!));
+}
+export function addAnalysis(a: Analysis, keep = true) {
+  analyses.value = new Map(analyses.value).set(a.id, a);
+  if (keep) db.put('analyses', [a]);
+}
+const DAYS = [0, 1, 3, 7, 16, 35];
+export function grade(id: string, ok: boolean) {
+  const old = cards.value.get(id) ?? { id, box: 0, due: 0, seen: 0, ok: 0 };
+  const box = ok ? Math.min(5, old.box + 1) : 0;
+  const c = { id, box, due: Date.now() + (ok ? DAYS[box] * 864e5 - 36e5 : 6e5), seen: old.seen + 1, ok: old.ok + (ok ? 1 : 0) };
+  cards.value = new Map(cards.value).set(id, c);
+  db.put('cards', [c]);
+}
+export function addEye(r: db.EyeRun) {
+  eyeRuns.value = [...eyeRuns.value, r];
+  db.put('eye', [r]);
+}
+
+// ---- chess.com
+export const syncing = signal<string | null>(null);
+export const lastSync = signal(+ls.get('sync', '0'));
+export async function sync(name = nick.value, max = 400): Promise<boolean> {
+  if (!name || syncing.value) return false;
+  syncing.value = 'Mi collego a chess.com';
+  try {
+    const known = new Set(mine.value.filter((g) => g.owner === name.toLowerCase()).map((g) => g.id));
+    const got = await download(name, max, known, (n) => (syncing.value = `${n} partite scaricate`));
+    nick.value = name;
+    const fresh = got.filter((g) => !known.has(g.id)).length;
+    addGames(got);
+    lastSync.value = Date.now();
+    ls.set('sync', String(lastSync.value));
+    say(fresh ? `${fresh} partite nuove` : 'Sei già aggiornato');
+    return true;
+  } catch (e) {
+    say((e as Error).message, true);
+    return false;
+  } finally {
+    syncing.value = null;
+  }
+}
+
+/** Accetta un PGN, più PGN insieme, o il testo di condivisione di chess.com. */
+export async function openText(text: string): Promise<void> {
+  const t = text.trim();
+  if (!t) return say('Incolla un PGN o il link di una partita.', true);
+  const share = /\b1\.\s*\S/.test(t) ? null : readShare(t);
+  if (share) {
+    if (games.value.has(share.id)) return void go('partita/' + share.id);
+    const who = share.names.find((n) => n.toLowerCase() === nick.value.toLowerCase()) ?? (nick.value || share.names[1] || '');
+    if (!who) return say('Per aprire un link mi serve il tuo nickname di chess.com. Inseriscilo, poi riprova.', true);
+    syncing.value = 'Cerco la partita su chess.com';
+    try {
+      const got = await download(who, 400, new Set(mine.value.map((g) => g.id)), () => {});
+      if (!nick.value && share.names.length) say(`Ho aperto la partita dal lato di ${who}.`);
+      addGames(got);
+      if (games.value.has(share.id)) go('partita/' + share.id);
+      else say('chess.com non ha ancora pubblicato questa partita: di solito servono pochi minuti. Se hai fretta, incolla il PGN.', true);
+    } catch (e) {
+      say((e as Error).message, true);
+    } finally {
+      syncing.value = null;
+    }
+    return;
+  }
+  try {
+    const parts = splitPgns(t);
+    const gs = (parts.length ? parts : [t]).map((p) => gameFromPgn(p, nick.value));
+    if (gs.length === 1 && gs[0].result === '*') say('Questa partita risulta ancora in corso. Usami solo quando è finita: durante il gioco sarebbe un aiuto esterno, vietato dal regolamento.', true);
+    else {
+      addGames(gs.filter((g) => g.result !== '*'));
+      if (gs.length === 1) go('partita/' + gs[0].id);
+      else {
+        go('partite');
+        say(`${gs.length} partite aggiunte`);
+        analyzeMany(gs.filter((g) => g.me).map((g) => g.id));
+      }
+    }
+  } catch (e) {
+    say((e as Error).message, true);
+  }
+}
+
+// ---- analisi
+export type Job = { id: string; done: number; total: number; wins: (number | null)[] };
+export const job = signal<Job | null>(null);
+export const batch = signal<{ done: number; total: number } | null>(null);
+let ctl: AbortController | null = null;
+
+export async function analyzeOne(id: string, quality: Quality = 'normal', signalIn?: AbortSignal) {
+  const g = games.value.get(id);
+  if (!g) return;
+  const a = await analyze(g, getPool(), {
+    quality, signal: signalIn,
+    onProgress: (done, total, wins) => (job.value = { id, done, total, wins }),
+    onDraft: quality === 'fast' ? undefined : (d) => addAnalysis(d, false),
+  });
+  addAnalysis(a);
+  if (job.value?.id === id) job.value = null;
+}
+const running = new Set<string>();
+export const failed = signal<string | null>(null);
+export async function ensure(id: string) {
+  if (analyses.value.has(id) || running.has(id) || !games.value.has(id)) return;
+  running.add(id);
+  failed.value = null;
+  try {
+    await analyzeOne(id);
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') failed.value = (e as Error).message;
+  } finally {
+    running.delete(id);
+    if (job.value?.id === id) job.value = null;
+  }
+}
+export async function analyzeMany(ids: string[]) {
+  const todo = ids.filter((i) => !analyses.value.has(i));
+  if (!todo.length || batch.value) return;
+  ctl = new AbortController();
+  batch.value = { done: 0, total: todo.length };
+  for (const id of todo) {
+    if (ctl.signal.aborted) break;
+    try {
+      await analyzeOne(id, 'fast', ctl.signal);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') break;
+    }
+    batch.value = { done: batch.value.done + 1, total: todo.length };
+  }
+  batch.value = null;
+  job.value = null;
+}
+export const stopBatch = () => ctl?.abort();
+export async function eraseAll() {
+  stopBatch();
+  await db.wipe();
+  games.value = new Map();
+  analyses.value = new Map();
+  cards.value = new Map();
+  eyeRuns.value = [];
+  nick.value = '';
+}

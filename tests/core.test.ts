@@ -1,0 +1,95 @@
+import { Chess } from 'chess.js';
+import { describe, expect, it } from 'vitest';
+import { apply, bestCaptureOf, exchange, hanging, openedLines, parseBoard, pinsBy, sqIdx, sqName } from '../src/core/board';
+import { readShare } from '../src/core/chesscom';
+import { BASICS, basicFen, light, mood } from '../src/core/coach';
+import { causeOf, gameFromPgn, humanMove, parsePgn, splitPgns, type Game } from '../src/core/game';
+import { openingAt } from '../src/core/openings';
+import { itSan, sayMove } from '../src/core/words';
+
+const after = (moves: string) => {
+  const c = new Chess();
+  moves.split(' ').forEach((m) => c.move(m));
+  return c.fen();
+};
+
+describe('scacchiera', () => {
+  it('conta gli scambi fino in fondo', () => {
+    const b = parseBoard('4k3/8/3p4/4p3/8/5N2/8/4K3 w - - 0 1');
+    expect(exchange(b, sqIdx('f3'), sqIdx('e5'))).toBe(-2); // cavallo per pedone difeso
+    expect(bestCaptureOf(parseBoard('4k3/8/8/4p3/8/5N2/8/4K3 w - - 0 1'), sqIdx('e5'))?.gain).toBe(1);
+  });
+  it('un pezzo inchiodato non riprende', () => {
+    // il cavallo d7 difenderebbe e5, ma è inchiodato sul re dalla torre
+    const b = parseBoard('3k4/3n4/8/4p3/8/5N2/8/3RK3 w - - 0 1');
+    expect(exchange(b, sqIdx('f3'), sqIdx('e5'))).toBe(1);
+  });
+  it('vede la linea aperta da un pezzo che si sposta', () => {
+    const A = parseBoard('3q3k/8/5n2/8/7B/8/8/K7 b - - 0 1');
+    const l = openedLines(A, apply(A, sqIdx('f6'), sqIdx('e4')), sqIdx('f6'));
+    expect(l.map((x) => [sqName(x.slider), sqName(x.target)])).toContainEqual(['h4', 'd8']);
+  });
+  it('trova le inchiodature', () => {
+    const b = parseBoard('3qk3/8/5n2/6B1/8/8/8/4K3 w - - 0 1');
+    expect(pinsBy(b, sqIdx('g5')).map((p) => sqName(p.behind))).toEqual(['d8']);
+  });
+  it('non segnala pezzi al sicuro', () => expect(hanging(parseBoard(new Chess().fen()), 'w')).toEqual([]));
+});
+
+describe('perché', () => {
+  it('riconosce la presa avvelenata', () => {
+    const f = after('d4 d5 Nc3 b5 Nxb5 c6 Nc3 e5 e3 Bb4 f4 exd4 Qxd4 c5 Qxg7 Kd7 a3 Bxc3+ bxc3 Ne7');
+    const A = parseBoard(f), c = new Chess(f);
+    c.move('Qxh8');
+    const k = causeOf(A, 'g7h8', parseBoard(c.fen()), [{ pv: ['d8h8'], ev: { cp: -500 } }], { cp: -500 }, 'w');
+    expect(k).toMatchObject({ t: 'poison', took: 'r' });
+  });
+  it('riconosce la forchetta di pedone', () => {
+    const f = after('e3 d5 Nf3 f6 Bb5+ c6 Bd3 e5'), c = new Chess(f);
+    c.move('O-O');
+    expect(causeOf(parseBoard(f), 'e1g1', parseBoard(c.fen()), [{ pv: ['e5e4'], ev: { cp: -300 } }], { cp: -300 }, 'w').t).toBe('fork');
+  });
+  it('propone la mossa più semplice solo se vale quasi uguale', () => {
+    const f = new Chess().fen();
+    expect(humanMove(f, [{ pv: ['a2a3'], ev: { cp: 30 } }, { pv: ['g1f3'], ev: { cp: 25 } }], 'w')).toMatchObject({ simple: true, line: { pv: ['g1f3'] } });
+    expect(humanMove(f, [{ pv: ['a2a3'], ev: { cp: 300 } }, { pv: ['g1f3'], ev: { cp: 25 } }], 'w')!.simple).toBe(false);
+  });
+});
+
+describe('PGN', () => {
+  it('sopporta commenti, varianti e testo intorno', () => {
+    const p = parsePgn('[White "A"]\n[Result "0-1"]\n\n1. f3 {[%clk 0:09:58]} e5 $6 {[%clk 0:09:50.5]} (1... d5 2. e4) 2. g4?? Qh4# 0-1\nche partita assurda');
+    expect(p.moves.map((m) => m.san)).toEqual(['f3', 'e5', 'g4', 'Qh4#']);
+    expect(p.clocks[1]).toBe(590.5);
+    expect(p.result).toBe('0-1');
+  });
+  it('divide più partite incollate', () => expect(splitPgns('[White "A"]\n\n1. e4 e5 1-0\n\n\n[White "B"]\n\n1. d4 d5 0-1\n')).toHaveLength(2));
+  it('sa da che parte stai', () => {
+    const g = gameFromPgn('[White "Anna"]\n[Black "Bruno"]\n[Result "0-1"]\n[Link "https://www.chess.com/game/live/123456789"]\n\n1. f3 e5 2. g4 Qh4# 0-1', 'bruno');
+    expect(g).toMatchObject({ id: 'c123456789', me: 'b', outcome: 'win' });
+  });
+  it('legge il testo di condivisione di chess.com', () =>
+    expect(readShare("Dai un'occhiata a questo video di #scacchi: Anna vs Bruno_98 - https://www.chess.com/live/game/188218137186")).toEqual({ id: 'c188218137186', names: ['Anna', 'Bruno_98'] }));
+});
+
+describe('parole', () => {
+  it('traduce le sigle dei pezzi', () => expect(itSan('Nxf7+')).toBe('Cxf7+'));
+  it('racconta le mosse', () => expect(sayMove(after('e4 d5'), 'e4d5', 'b')).toBe('Il suo pedone prende il tuo pedone in d5'));
+  it('riconosce le aperture', () => expect(openingAt(after('e4 e5 Nf3 Nf6'))?.family).toBe('Difesa russa (Petrov)'));
+});
+
+describe('istruttore', () => {
+  const game = (i: number, end: number, outcome: Game['outcome']): Game => ({ id: 'g' + i, pgn: '', end, timeClass: 'rapid', rated: true, white: 'a', black: 'b', wr: 300, br: 300, result: '', me: 'w', outcome });
+  it('ferma dopo due sconfitte di fila, ma non il giorno dopo', () => {
+    const t = 1.79e9, m = mood([game(1, t, 'loss'), game(2, t + 900, 'loss')])!;
+    expect(light(m, t + 1200).color).toBe('red');
+    expect(light(m, t + 90000).color).toBe('green');
+  });
+  it('crea finali legali', () => {
+    for (const b of BASICS) for (let i = 0; i < 40; i++) {
+      const c = new Chess(basicFen(b.pieces));
+      expect(c.isGameOver()).toBe(false);
+      expect(c.inCheck()).toBe(false);
+    }
+  });
+});
