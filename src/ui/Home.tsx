@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import { fenAt } from '../core/game';
 import { light, myRating } from '../core/coach';
 import { HABIT, note, type Demo } from '../core/words';
-import { analyses, analyzeMany, batch, dueNow, go, habitsNow, mine, moodNow, nick, openText, sync, syncing } from '../store';
+import { analyses, analyzeMany, batch, dueNow, go, habitsNow, inPreview, mine, moodNow, nick, openText, say, sync, syncing } from '../store';
+import { inClaude } from '../platform';
 import { Board } from './Board';
 import { useDemo } from './Demo';
 import { Climb } from './Coach';
@@ -19,12 +20,12 @@ export function Paste({ open = true }: { open?: boolean }) {
   const [t, setT] = useState('');
   const send = () => (openText(t), setT(''));
   return (
-    <form class="paste" onSubmit={(e) => (e.preventDefault(), send())}>
+    <div class="paste">
       <label for="pgn">{open ? 'Oppure incolla una partita' : 'Incolla una partita'}</label>
       <textarea id="pgn" rows={3} value={t} placeholder="PGN, più PGN di fila, o il link di chess.com" onInput={(e) => setT(e.currentTarget.value)}
         onPaste={(e) => { const v = e.clipboardData?.getData('text') ?? ''; if (!t && v.length > 20) (e.preventDefault(), openText(v)); }} />
-      {t && <button class="btn main">Analizza</button>}
-    </form>
+      {t && <button class="btn main" onClick={send}>Analizza</button>}
+    </div>
   );
 }
 
@@ -34,17 +35,25 @@ export function Home() {
 
 function Welcome() {
   const [n, setN] = useState(nick.value), d = useDemo(FINALE, 'w');
+  const start = () => (n.trim() ? connect(n) : say('Scrivi il tuo nickname di chess.com.', true));
   return (
     <div class="welcome">
       <section>
         <h1>Rivedi le tue partite con qualcuno che ti spiega il perché</h1>
         <p class="lead">Negli scacchi il secondo è chi prepara e rivede le partite insieme a un campione. Questo è il tuo: ti fa vedere ogni errore sulla scacchiera, impara come giochi e ti allena su quello che ti serve.</p>
-        <form class="nick" onSubmit={(e) => (e.preventDefault(), n.trim() && connect(n))}>
+        {inClaude ? (
+          <div class="nick">
+            <label for="nick">Il tuo nickname di chess.com</label>
+            <div><input id="nick" value={n} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => (setN(e.currentTarget.value), (nick.value = e.currentTarget.value.trim()))} /></div>
+            <small>Serve a sapere da che parte stavi. Dentro Claude chess.com non è raggiungibile: incolla il PGN qui sotto, anche tante partite insieme.</small>
+          </div>
+        ) : <div class="nick">
           <label for="nick">Il tuo nickname di chess.com</label>
-          <div><input id="nick" value={n} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => setN(e.currentTarget.value)} /><button class="btn main" disabled={!!syncing.value}>{syncing.value ? 'Scarico…' : 'Scarica le partite'}</button></div>
+          <div><input id="nick" value={n} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => setN(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && start()} /><button class="btn main" disabled={!!syncing.value} onClick={start}>{syncing.value ? 'Scarico…' : 'Scarica le partite'}</button></div>
           <small>Legge solo le partite pubbliche già finite. Niente password, e tutto resta su questo dispositivo.</small>
-        </form>
-        <Paste />
+          {inPreview && <p class="ask">Questa è un'anteprima, e qui chess.com può essere bloccato. <strong>Scarica il file e aprilo nel browser con doppio clic.</strong></p>}
+        </div>}
+        <Paste open={!inClaude} />
         <button class="link" onClick={() => openText(OPERA)}>Non hai una partita? Prova con la più famosa della storia</button>
       </section>
       <section class="stage">
@@ -74,7 +83,8 @@ function Today() {
             <Board small view={g.me!} fen={a ? fenAt(a, a.plies.length) : '8/8/8/8/8/8/8/8 w - - 0 1'} last={a?.plies[a.plies.length - 1]?.uci} />
             <span><strong>{versus(g)}</strong> <Res g={g} /><br />{day(g.end)}{myRating(g) ? `, punteggio ${myRating(g)}` : ''}</span>
           </button>
-          <button class="btn main" onClick={() => go('partita/' + g.id)}>Rivedi la partita</button>
+          <button class="btn main" onClick={() => go('lezione/' + g.id)}><Icon n="talk" />Rivedila con l'istruttore</button>
+          <button class="btn" onClick={() => go('partita/' + g.id)}>Guardala da solo</button>
         </section>
         <section>
           <h2>Prima di giocare</h2>
@@ -87,7 +97,7 @@ function Today() {
         </section>
         <section>
           {m && m.rating.length > 3 && <Climb m={m} />}
-          <div class="row"><button class="btn" disabled={!!syncing.value} onClick={() => connect(nick.value)}><Icon n="sync" />{syncing.value ?? 'Aggiorna le partite'}</button>
+          <div class="row">{!inClaude && <button class="btn" disabled={!!syncing.value} onClick={() => connect(nick.value)}><Icon n="sync" />{syncing.value ?? 'Aggiorna le partite'}</button>}
             {todo > 0 && !batch.value && <button class="btn" onClick={() => analyzeMany(mine.value.slice(0, 60).filter((x) => !analyses.value.has(x.id)).slice(0, 20).map((x) => x.id))}>Analizza altre partite</button>}</div>
           <Paste open={false} />
         </section>

@@ -1,6 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import { render } from 'preact';
+import { inClaude } from './platform';
 import { App } from './ui/App';
 import { boot, lastSync, nick, openText, sync, analyzeMany, mine } from './store';
 
@@ -11,8 +12,8 @@ boot().then(async () => {
   if (shared) {
     history.replaceState(null, '', location.pathname + location.hash);
     await openText(shared);
-  } else if (nick.value && Date.now() - lastSync.value > 10 * 60e3 && navigator.onLine) {
+  } else if (!inClaude && nick.value && Date.now() - lastSync.value > 10 * 60e3 && navigator.onLine) {
     if (await sync()) analyzeMany(mine.value.slice(0, 10).map((g) => g.id));
   }
 });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !inClaude) navigator.serviceWorker.register('sw.js').catch(() => {});

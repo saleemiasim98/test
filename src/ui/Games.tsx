@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { isSerious, moverOf } from '../core/game';
 import { myRating } from '../core/coach';
 import { analyses, analyzeMany, batch, gameList, go, nick, stopBatch, sync, syncing } from '../store';
+import { inClaude } from '../platform';
 import { Bar, day, Empty, Icon, Res, versus } from './bits';
 import { Paste } from './Home';
 
@@ -17,7 +18,7 @@ export function Games() {
       <div class="tools">
         <div class="chips">{F.map(([k, n]) => <button key={k} class={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{n}</button>)}</div>
         <input type="search" placeholder="Cerca avversario" aria-label="Cerca avversario" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-        {nick.value && <button class="btn" disabled={!!syncing.value} onClick={() => sync()}><Icon n="sync" />{syncing.value ?? 'Aggiorna'}</button>}
+        {nick.value && !inClaude && <button class="btn" disabled={!!syncing.value} onClick={() => sync()}><Icon n="sync" />{syncing.value ?? 'Aggiorna'}</button>}
         {batch.value ? <button class="btn" onClick={stopBatch}>Ferma l'analisi</button> : todo.length > 0 && <button class="btn main" onClick={() => analyzeMany(todo.slice(0, 25).map((g) => g.id))}>Analizza {Math.min(25, todo.length) === 1 ? 'una partita' : `${Math.min(25, todo.length)} partite`}</button>}
       </div>
       <ul class="games">

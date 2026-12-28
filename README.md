@@ -15,6 +15,7 @@ Inserisci il tuo nickname di chess.com, oppure incolla un PGN.
 - **Revisione.** Ogni errore ha una causa calcolata sulla posizione: pezzo in presa, linea aperta, difensore spostato, doppio attacco, presa avvelenata, matto. *Mostra cosa succede* la gioca sulla scacchiera.
 - **E se avessi giocato…** Muovi i pezzi in qualsiasi momento: valuta la tua idea e ti risponde.
 - **Mossa alla tua portata.** Se quella del motore è difficile e ce n'è una quasi uguale ma più naturale, propone quella.
+- **Istruttore a voce.** Si ferma nei momenti chiave, fa una domanda, aspetta la tua mossa e reagisce. Puoi interromperlo e chiedere, scrivendo o parlando. Dentro Claude risponde Claude, con Stockfish in mano.
 - **Film.** Racconta la partita a voce e si ferma dove conta.
 - **Lente.** Pezzi in pericolo, linee appena aperte, controllo delle case.
 - **Istruttore.** Errori ordinati per quanto ti costano, stile di gioco, resa per fascia oraria e dopo due sconfitte di fila.

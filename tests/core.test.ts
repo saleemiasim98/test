@@ -6,6 +6,8 @@ import { BASICS, basicFen, compare, ilPc, light, mood, type Item } from '../src/
 import { badHabits, spots } from '../src/core/home';
 import { analyze, causeOf, gameFromPgn, humanMove, parsePgn, splitPgns, type Game } from '../src/core/game';
 import { openingAt } from '../src/core/openings';
+import { answer, readMove } from '../src/core/chat';
+import { plan, spoken } from '../src/core/tutor';
 import { itSan, sayMove } from '../src/core/words';
 
 const after = (moves: string) => {
@@ -108,4 +110,25 @@ describe('istruttore', () => {
     const eng = { go: async (fen: string) => ({ fen, depth: 1, lines: [{ pv: [fen.includes('ppp1ppp/8/4p2Q') ? 'b8c6' : 'a2a3'], ev: { cp: fen.includes('6p1/4p2Q') ? 500 : 0 } }] }) };
     expect((await badHabits(gs, eng))[0]).toMatchObject({ best: 'b8c6', usual: { san: 'g6', n: 4 } });
   });
+});
+
+describe('istruttore a voce', () => {
+  const eng = { go: async (fen: string) => ({ fen, depth: 1, lines: [{ pv: [new Chess(fen).moves({ verbose: true })[0].lan], ev: { cp: 0 } }] }) };
+  const ctx = (fen: string, quiz: string | null = null) => ({ fen, me: 'w' as const, eng, a: null, ply: 0, g: null, quiz, habits: [], mood: null, profile: null, goal: 1000 });
+  it('pronuncia le mosse a parole', () => {
+    expect(spoken('Meglio Cxf7+, non O-O.')).toBe('Meglio cavallo prende in f 7, scacco, non arrocco corto.');
+    expect(spoken("C'è un alfiere in b4 e tu hai 5 pezzi")).toBe("C'è un alfiere in b 4 e tu hai 5 pezzi");
+  });
+  it('capisce le mosse dette in italiano', () => {
+    const f = new Chess().fen();
+    expect(['cavallo in f3', 'Cf3', 'e4', 'pedone d 4', 'cavallo c3'].map((t) => readMove(f, t))).toEqual(['g1f3', 'g1f3', 'e2e4', 'd2d4', 'b1c3']);
+    expect(readMove(f, 'che bella giornata')).toBeNull();
+  });
+  it('spiega perché non si può arroccare', async () => {
+    expect((await answer('posso arroccare?', ctx('4k3/8/8/8/2b5/8/8/4K2R w K - 0 1')))?.text).toMatch(/f1.*alfiere in c4/);
+    expect((await answer('posso arroccare?', ctx('4k3/8/8/8/8/8/8/4K2R w K - 0 1')))?.text).toMatch(/^Sì/);
+  });
+  it('durante una domanda non rivela la soluzione', async () => expect((await answer('cosa dovrei fare?', ctx(new Chess().fen(), 'INDIZIO')))?.text).toContain('INDIZIO'));
+  it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
+  it('non inventa momenti in una partita pulita', async () => expect(plan(await analyze({ id: 'x', pgn: '1. Nf3 1-0' }, eng), 'w', (_, x) => x[0]).filter((b) => b.kind === 'ask')).toEqual([]));
 });

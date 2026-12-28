@@ -111,6 +111,19 @@ details { width: 100%; } summary { cursor: pointer; font-weight: 620; padding: 0
 .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.8rem; width: 100%; padding-top: 0.3rem; } .minis button { display: grid; gap: 0.35rem; font-size: 0.86rem; color: var(--soft); align-content: start; } .minis button:hover { color: var(--ink); } .minis span { overflow: hidden; text-overflow: ellipsis; }
 .loading { max-width: 720px; margin: 10vh auto; display: grid; gap: 1rem; }
 
+/* istruttore a voce */
+.tutor { background: var(--table); border-radius: 8px; display: grid; grid-template-rows: auto 1fr auto; height: min(calc(100vh - 130px), 720px); min-height: 420px; }
+.tutor header { display: flex; align-items: center; gap: 0.9rem; padding: 1rem 1.2rem; } .tutor header h1 { font-size: 1.3rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.face { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--lamp); display: flex; align-items: center; justify-content: center; gap: 3px; } .face i { width: 4px; height: 6px; border-radius: 2px; background: var(--on-lamp); } .face.on i { animation: talk 0.55s ease-in-out infinite alternate; } .face i:nth-child(2) { animation-delay: -0.35s; } .face i:nth-child(3) { animation-delay: -0.15s; } .face i:nth-child(4) { animation-delay: -0.45s; } @keyframes talk { to { height: 24px; } }
+.open { padding: 0.4rem 1.2rem 1.4rem; display: grid; gap: 1rem; align-content: start; font-size: 1.1rem; }
+.log { overflow-y: auto; padding: 0.4rem 1.2rem 1rem; display: flex; flex-direction: column; gap: 0.7rem; } .log p { color: var(--soft); max-width: 92%; } .log p.last { color: var(--ink); font-size: 1.16rem; line-height: 1.42; } .log .you { align-self: flex-end; background: var(--raised); color: var(--ink); padding: 0.45rem 0.85rem; border-radius: 14px 14px 3px 14px; font-size: 1rem; } .log > :first-child { margin-top: auto; }
+.acts { padding: 0.9rem 1.2rem 1.1rem; border-top: 1px solid var(--line); min-height: 74px; } .acts b { flex-basis: 100%; } .steps { margin-left: auto; }
+.voice { display: grid; gap: 0.9rem; max-width: 26rem; } select { font: inherit; color: inherit; background: var(--ground); border: 1px solid var(--line); border-radius: 6px; padding: 0.55rem 0.75rem; width: 100%; display: block; margin-top: 0.35rem; } input[type='range'] { padding: 0; accent-color: var(--lamp); display: block; margin-top: 0.5rem; }
+
+.tutor { grid-template-rows: auto 1fr auto auto; } .chatbar { display: grid; gap: 0.5rem; padding: 0 1.2rem 1.1rem; } .chatbar > div:last-child { display: flex; gap: 0.4rem; } .chatbar input { flex: 1; min-width: 0; } .chatbar .btn { padding: 0.45rem 0.8rem; } .tips { display: flex; flex-wrap: wrap; gap: 0.3rem; } .tips button { border: 1px solid var(--line); border-radius: 16px; padding: 0.25rem 0.75rem; font-size: 0.92rem; font-weight: 580; } .tips button:hover { background: var(--raised); }
+.log p .btn, .askbox p .btn { display: flex; width: fit-content; margin-top: 0.6rem; font-size: 1rem; }
+.askbox { background: var(--table); border-radius: 8px; padding: 1rem 1.2rem; display: grid; gap: 0.6rem; } .askbox .chatbar { padding: 0; } .askbox p { color: var(--soft); } .askbox p.last { color: var(--ink); font-size: 1.08rem; } .askbox p.you { justify-self: end; background: var(--raised); color: var(--ink); padding: 0.4rem 0.8rem; border-radius: 14px 14px 3px 14px; }
+
 /* oggi */
 .page { display: grid; gap: 1.8rem; } .narrow { max-width: 44rem; } .narrow h2 { margin-top: 0.6rem; margin-bottom: -1rem; }
 .welcome { display: grid; grid-template-columns: 1.1fr 1fr; gap: 3rem; align-items: center; min-height: 72vh; } .welcome > section:first-child { display: grid; gap: 1.4rem; } .welcome h1 { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.1rem); }
@@ -150,6 +163,7 @@ details { width: 100%; } summary { cursor: pointer; font-weight: 620; padding: 0
   main { padding: 0.9rem 0.9rem 5.5rem; } .toast { bottom: 5rem; }
   .boardrow { grid-template-columns: 14px 1fr; gap: 6px; } .evalbar span { display: none; } .side, .river, .controls, .lens, .caption { margin-left: 0; padding-left: 0; } .river { height: 58px; }
   .review .stage { margin: -0.4rem -0.4rem 0; gap: 0.45rem; } .controls .wide { font-size: 0.88rem; line-height: 1.15; text-align: center; } .controls .long { display: none; } .controls .short { display: inline; } .lens { flex-wrap: nowrap; overflow-x: auto; } .lens:has(p) { flex-wrap: wrap; } .lens > span { font-size: 0; gap: 0; margin: 0; } .lens .ico { width: 20px; height: 20px; } .lens button { white-space: nowrap; font-size: 0.92rem; padding: 0.35rem 0.65rem; } .review .note { min-height: 0; padding: 1rem; } .moves { max-height: 200px; }
+  .tutor { height: auto; min-height: 0; } .log { max-height: 34vh; } .room { gap: 0.7rem; } .tutor header { padding: 0.7rem 0.9rem; } .face { width: 34px; height: 34px; }
   .games button { grid-template-columns: 3.4rem 1rem 1fr 3.6rem; gap: 0.3rem 0.6rem; } .games .ac { grid-column: 3/-1; } .signal { padding: 1rem; gap: 1rem; } .lamps i { width: 22px; height: 22px; } .bars > div { grid-template-columns: 7rem 1fr 2.8rem; } .bars small:last-child { display: none; } .nick > div { flex-wrap: wrap; } .nick .btn { flex: 1; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

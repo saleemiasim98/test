@@ -4,9 +4,12 @@ import { control, hanging, openedLines, other, parseBoard, sqIdx, val, type Colo
 import { getLive } from '../core/engine';
 import { analyze, evAt, fenAt, forSide, isSerious, linesAt, moveNo, moverOf, sanOf, winAt, type Analysis, type Cls, type Game, type Tag } from '../core/game';
 import { foeName, twins } from '../core/coach';
+import { remark } from '../core/tutor';
 import { planFor } from '../core/openings';
 import { annotated, CLS, evText, HABIT, itSan, keyMoments, note, story, type Demo, type Shape } from '../core/words';
 import { analyses, ensure, failed, games, go, items, job, ready, say, voice } from '../store';
+import { inClaude } from '../platform';
+import { ChatBar, Handoff, useChat } from './Chat';
 import { knockSan, speak } from './audio';
 import { Board } from './Board';
 import { DemoSteps, useDemo } from './Demo';
@@ -78,6 +81,7 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
   const nt = useMemo(() => (cur ? note(cur, 1, me) : note(a, ply, me)), [a, ply, me, cur]);
   const dm = useDemo(demo, me);
 
+  const moved = useRef(false);
   const cut = () => (film.current?.abort(), setFilming(false), setCaption(''));
   const jump = (p: number, sound = true) => {
     const q = Math.max(0, Math.min(n, p));
@@ -86,7 +90,7 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
     if (sound && q === ply + 1) knockSan(a.plies[q - 1].san);
     setPly(q);
   };
-  const user = (p: number) => (cut(), jump(p));
+  const user = (p: number) => ((moved.current = true), cut(), jump(p));
   const step = (d: number) => {
     if (demo) return dm.jump(Math.max(0, Math.min(dm.steps.length, dm.at + d)));
     if (branch.length && d < 0) return setBranch(branch.slice(0, -1));
@@ -95,7 +99,7 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
   const nextKey = () => user(keys.find((k) => k > ply) ?? n);
   useEffect(() => { if (start !== ply) user(start); }, [start]);
   useEffect(() => () => film.current?.abort(), []);
-  useEffect(() => { history.replaceState(null, '', `#/partita/${g.id}${ply ? '/' + ply : ''}`); }, [ply]);
+  useEffect(() => { if (!inClaude) history.replaceState(null, '', `#/partita/${g.id}${ply ? '/' + ply : ''}`); }, [ply]);
 
   const fen = demo ? dm.fen : cur ? cur.plies[0].fen : fenAt(a, ply);
   const last = demo ? dm.uci : cur ? cur.plies[0].uci : ply ? a.plies[ply - 1].uci : null;
@@ -119,6 +123,16 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
     const l = cur?.plies[0].lines[0];
     if (l) tryMove(l.pv[0]);
   };
+
+  const [drawn, setDrawn] = useState<Shape[]>([]);
+  useEffect(() => setDrawn([]), [ply, branch, demo]);
+  const chat = useChat(() => ({ fen, me, a: cur ? null : a, ply, g, quiz: null }), { show: setDrawn, line: (start, ucis) => (cut(), setDemo({ label: '', start, ucis, tone: 'good' })) });
+  // compagnia mentre scorri da solo: parla solo se c'è qualcosa da dire, e tace appena ti muovi
+  useEffect(() => {
+    if (!moved.current || filming || demo || branch.length || voice.value === 'off') return;
+    const c = new AbortController(), t = setTimeout(() => { const r = remark(a, ply, me); if (r) speak(r, c.signal); }, 550);
+    return () => (clearTimeout(t), c.abort());
+  }, [ply, filming, demo, branch, voice.value]);
 
   const runFilm = async () => {
     if (filming) return cut();
@@ -163,6 +177,7 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
     const u = cur.plies[0].lines[0].pv[0];
     shapes = [{ from: sqIdx(u.slice(0, 2)), to: sqIdx(u.slice(2, 4)), kind: 'info' }];
   }
+  if (drawn.length && !demo && lens === 'off') shapes = drawn;
   const marks: Record<number, string> = {};
   let lensText = LENS.find((l) => l[0] === lens)?.[2] ?? '';
   if (lens === 'danger') {
@@ -260,12 +275,13 @@ function Loaded({ g, a, start, refining }: { g: Game; a: Analysis; start: number
             )}
           </div>
         )}
+        <div class="askbox">{chat.log.slice(-4).map((b, i, xs) => <p key={i} class={b.who + (i === xs.length - 1 ? ' last' : '')}>{b.text}{b.more && <Handoff b={b} />}</p>)}<ChatBar chat={chat} /></div>
         <Moves a={a} ply={ply} jump={user} />
         <div class="row foot">
           {ply < n && new Chess(fenAt(a, ply)).moves().length > 0 && <button class="btn" onClick={() => go(`gioca/${g.id}/${ply}/${me}`)}><Icon n="sword" />Rigioca da qui</button>}
           {g.url && <a class="btn" href={g.url} target="_blank" rel="noreferrer">Apri su chess.com</a>}
           <button class="btn" onClick={() => navigator.clipboard.writeText(annotated(a, g, me)).then(() => say('PGN commentato copiato'), () => say('Il browser non permette di copiare', true))}>Copia PGN commentato</button>
-          <button class="btn" aria-pressed={voice.value === 'on'} onClick={() => (voice.value = voice.value === 'on' ? 'off' : 'on')}><Icon n={voice.value === 'on' ? 'sound' : 'mute'} />Voce {voice.value === 'on' ? 'accesa' : 'spenta'}</button>
+          <button class="btn" aria-pressed={voice.value === 'on'} onClick={() => (voice.value = voice.value === 'on' ? 'off' : 'on')}><Icon n={voice.value === 'on' ? 'sound' : 'mute'} />Commenti a voce {voice.value === 'on' ? 'accesi' : 'spenti'}</button>
         </div>
       </section>
     </div>
@@ -308,7 +324,7 @@ function Summary({ g, a, me, setMe, tale, keys, jump, film, refining }: { g: Gam
           <span>La lezione di questa partita</span><strong>{HABIT[tale.lesson.tag].ask}</strong><em>{HABIT[tale.lesson.tag].name}: rivedi la mossa {moveNo(a, tale.lesson.ply - 1)}</em>
         </button>
       )}
-      <div class="row"><button class="btn main" onClick={film}><Icon n="play" />Racconta la partita</button>{keys[0] && <button class="btn" onClick={() => jump(keys[0])}>Vai al primo momento chiave</button>}</div>
+      <div class="row"><button class="btn main" onClick={() => go('lezione/' + g.id)}><Icon n="talk" />Rivedila con l'istruttore</button><button class="btn" onClick={film}><Icon n="play" />Racconta la partita</button>{keys[0] && <button class="btn" onClick={() => jump(keys[0])}>Vai al primo momento chiave</button>}</div>
       <table class="tally"><thead><tr><th>{g.white}</th><th /><th>{g.black}</th></tr></thead>
         <tbody>
           <tr class="acc"><td>{Math.round(a.acc.w)}%</td><th>Precisione</th><td>{Math.round(a.acc.b)}%</td></tr>

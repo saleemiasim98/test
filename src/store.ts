@@ -1,7 +1,8 @@
 import { computed, effect, signal } from '@preact/signals';
 import * as db from './core/db';
+import { inClaude } from './platform';
 import { download, readShare } from './core/chesscom';
-import { analyze, gameFromPgn, splitPgns, VERSION, type Analysis, type Game, type Quality } from './core/game';
+import { analyze, gameFromPgn, splitPgns, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
 import { getPool } from './core/engine';
 import { badHabits, type Verdict } from './core/home';
 import { drills, mood, profile, habits, type Item } from './core/coach';
@@ -23,18 +24,31 @@ export const nick = saved<string>('nick', '');
 export const theme = saved<'auto' | 'dark' | 'light'>('theme', 'auto');
 export const sound = saved<'on' | 'off'>('sound', 'on');
 export const voice = saved<'on' | 'off'>('voice', 'on');
+export const voiceName = saved<string>('voiceName', '');
+export const claudeVoice = saved<string>('claudeVoice', '');
+export const rate = saved<string>('rate', '1.05');
 export const goal = saved<string>('goal', '1000');
 effect(() => {
   document.documentElement.dataset.theme = theme.value === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme.value;
 });
 
 // ---- indirizzi: #/partita/ID, #/allenamento, ...
-export const route = signal(location.hash.slice(2) || '');
-addEventListener('hashchange', () => {
+// dentro Claude l'indirizzo della pagina non è nostro: lì il percorso resta in memoria
+export const route = signal(inClaude ? '' : location.hash.slice(2) || '');
+if (inClaude) addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest?.('a[href^="#/"]');
+  if (a) e.preventDefault(), go(a.getAttribute('href')!.slice(2));
+});
+else addEventListener('hashchange', () => {
   route.value = location.hash.slice(2);
   scrollTo(0, 0);
 });
-export const go = (r: string) => (location.hash = '/' + r);
+export const go = (r: string) => {
+  if (inClaude) (route.value = r), scrollTo(0, 0);
+  else location.hash = '/' + r;
+};
+/** Le ultime partite in un testo solo, da incollare nella versione dentro Claude. */
+export const bundle = (n = 60) => mine.value.slice(0, n).map((g) => g.pgn.trim()).join('\n\n\n');
 
 // ---- dati
 export const games = signal<Map<string, Game>>(new Map());
@@ -96,6 +110,9 @@ export function addEye(r: db.EyeRun) {
 // ---- chess.com
 export const syncing = signal<string | null>(null);
 export const lastSync = signal(+ls.get('sync', '0'));
+/** Dentro un'anteprima (per esempio quella di Claude) la rete è spesso bloccata. */
+export const inPreview = !inClaude && (() => { try { return window.self !== window.top; } catch { return true; } })();
+const explain = (e: unknown) => ((e as Error).message ?? String(e)) + (inPreview ? ' Stai usando un’anteprima: scarica il file e aprilo nel browser con doppio clic.' : '');
 export async function sync(name = nick.value, max = 400): Promise<boolean> {
   if (!name || syncing.value) return false;
   syncing.value = 'Mi collego a chess.com';
@@ -103,6 +120,7 @@ export async function sync(name = nick.value, max = 400): Promise<boolean> {
     const known = new Set(mine.value.filter((g) => g.owner === name.toLowerCase()).map((g) => g.id));
     const got = await download(name, max, known, (n) => (syncing.value = `${n} partite scaricate`));
     nick.value = name;
+    if (!got.length && !known.size) throw new Error('Il nickname esiste, ma non ci sono partite di scacchi normali da scaricare.');
     const fresh = got.filter((g) => !known.has(g.id)).length;
     addGames(got);
     lastSync.value = Date.now();
@@ -110,7 +128,7 @@ export async function sync(name = nick.value, max = 400): Promise<boolean> {
     say(fresh ? `${fresh} partite nuove` : 'Sei già aggiornato');
     return true;
   } catch (e) {
-    say((e as Error).message, true);
+    say(explain(e), true);
     return false;
   } finally {
     syncing.value = null;
@@ -150,7 +168,7 @@ export async function openText(text: string): Promise<void> {
       else {
         go('partite');
         say(`${gs.length} partite aggiunte`);
-        analyzeMany(gs.filter((g) => g.me).map((g) => g.id));
+        analyzeMany(gs.filter((g) => g.me).map((g) => g.id).slice(0, 25));
       }
     }
   } catch (e) {
@@ -218,6 +236,20 @@ export async function eraseAll() {
   book.value = null;
   ls.set('book', 'null');
   nick.value = '';
+}
+
+// ---- istruttore a voce
+export const homework = signal<{ tag: Tag; at: number } | null>(null);
+try { homework.value = JSON.parse(ls.get('homework', 'null')); } catch { /* vecchio formato */ }
+export function assign(tag: Tag) {
+  homework.value = { tag, at: Date.now() };
+  ls.set('homework', JSON.stringify(homework.value));
+}
+/** Sceglie una frase diversa dall'ultima volta: un istruttore non ripete sempre le stesse parole. */
+export function phrase(key: string, xs: string[]): string {
+  const k = 'say.' + key, i = (+ls.get(k, String(Math.floor(Math.random() * xs.length))) + 1) % xs.length;
+  ls.set(k, String(i));
+  return xs[i];
 }
 
 // ---- abitudini d'apertura

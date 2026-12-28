@@ -27,7 +27,7 @@ export function fromRaw(r: Raw, nick: string): Game | null {
 async function get(url: string, cache: RequestCache = 'default') {
   let r: Response;
   try {
-    r = await fetch(url, { cache });
+    r = await fetch(url, { cache, signal: AbortSignal.timeout(25000) });
   } catch {
     throw new Error('Non riesco a raggiungere chess.com. Controlla la connessione e riprova.');
   }

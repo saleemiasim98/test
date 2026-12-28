@@ -1,4 +1,6 @@
-import { sound, voice } from '../store';
+import { spoken } from '../core/tutor';
+import { inClaude, tts } from '../platform';
+import { claudeVoice, rate, sound, voice, voiceName } from '../store';
 let ctx: AudioContext | null = null;
 /** Un tocco di legno, sintetizzato: niente file audio da scaricare. */
 export function knock(kind: 'move' | 'take' | 'check' | 'good' | 'bad' = 'move') {
@@ -26,23 +28,61 @@ export function knock(kind: 'move' | 'take' | 'check' | 'good' | 'bad' = 'move')
 }
 export const knockSan = (san: string) => knock(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'take' : 'move');
 
-/** Legge ad alta voce e si risolve quando ha finito; senza voce italiana aspetta il tempo di lettura. */
-export function speak(text: string, signal: AbortSignal): Promise<void> {
-  const ms = 900 + text.length * 48;
-  return new Promise((ok) => {
-    const synth = window.speechSynthesis;
-    const v = voice.value === 'on' ? synth?.getVoices().find((x) => x.lang.startsWith('it')) : undefined;
-    let t = 0;
-    const end = () => (clearTimeout(t), ok());
-    signal.addEventListener('abort', () => (synth?.cancel(), end()), { once: true });
-    if (v) {
-      const u = new SpeechSynthesisUtterance(text);
+let voices: SpeechSynthesisVoice[] = [];
+const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+const load = () => (voices = synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('it')) ?? []);
+load();
+synth?.addEventListener?.('voiceschanged', load);
+/** Voci italiane, dalla più naturale alla più robotica. */
+export function italian(): SpeechSynthesisVoice[] {
+  if (!voices.length) load();
+  const rank = (v: SpeechSynthesisVoice) => (/natural|neural|premium|enhanced/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : v.localService ? 3 : 2);
+  return [...voices].sort((a, b) => rank(a) - rank(b));
+}
+const current = () => italian().find((v) => v.name === voiceName.value) ?? italian()[0];
+export const hush = () => (synth?.cancel(), tts.value?.stop());
+/** C'è una voce che può parlare adesso? */
+export const canTalk = () => !!tts.value || italian().length > 0;
+
+/** Legge ad alta voce, una frase alla volta (i browser tagliano i testi lunghi). Senza voce aspetta il tempo di lettura. */
+export async function speak(text: string, signal: AbortSignal): Promise<void> {
+  const wait = (ms: number) => new Promise<void>((ok) => {
+    const t = setTimeout(ok, ms);
+    signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
+  });
+  if (voice.value === 'on' && tts.value) {
+    // voce di Claude: tutta la battuta in una lettura sola, più naturale
+    const t = tts.value, stop = () => t.stop();
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      await t.speak(spoken(text).slice(0, 1990), { rate: Math.max(0.7, Math.min(1.5, +rate.value || 1.05)), ...(claudeVoice.value && { voice: claudeVoice.value }) });
+      return;
+    } catch {
+      if (signal.aborted) return;
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+  }
+  const v = voice.value === 'on' && !inClaude ? current() : undefined;
+  if (!v || !synth) return wait(700 + text.length * 42);
+  for (const part of spoken(text).match(/[^.!?:]+[.!?:]*/g) ?? []) {
+    if (signal.aborted) return;
+    if (!part.trim()) continue;
+    await new Promise<void>((ok) => {
+      const u = new SpeechSynthesisUtterance(part.trim()), limit = setTimeout(done, 4000 + part.length * 130);
+      function done() {
+        clearTimeout(limit);
+        signal.removeEventListener('abort', stop);
+        ok();
+      }
+      const stop = () => (synth!.cancel(), done());
+      signal.addEventListener('abort', stop, { once: true });
       u.voice = v;
       u.lang = v.lang;
-      u.rate = 1.08;
-      u.onend = u.onerror = end;
-      synth.speak(u);
-      t = window.setTimeout(end, ms * 2.2);
-    } else t = window.setTimeout(end, ms);
-  });
+      u.rate = +rate.value || 1.05;
+      u.onend = u.onerror = done;
+      synth!.speak(u);
+    });
+    if (/[?!]$/.test(part.trim())) await wait(160);
+  }
 }
