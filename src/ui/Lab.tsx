@@ -7,6 +7,7 @@ import { analyze, forSide, sanOf, winPct, type Analysis } from '../core/game';
 import { openingAt, planFor } from '../core/openings';
 import { boardFen } from '../core/solo';
 import { evText, headline, note, type Shape } from '../core/words';
+import { inClaude } from '../platform';
 import { arrows, club, go, mark, openText, say } from '../store';
 import { knockSan } from './audio';
 import { Board, pieceUrl } from './Board';
@@ -72,7 +73,7 @@ export function Lab() {
           {over && <p class="verdict">{game.isCheckmate() ? 'Matto.' : 'Patta.'}</p>}
           {op && s.at <= op.ply + 1 && planFor(op.family, s.view) && <p class="soft">{planFor(op.family, s.view)}</p>}
           <Mine fen={fen} me={s.view} play={play} />
-          <div class="row"><button class="btn" onClick={() => setEdit(true)}>Componi</button><button class="btn" onClick={() => playFrom(fen, turn)} disabled={over}>Gioca da qui</button><button class="btn" onClick={() => { mark((c) => ({ spots: [{ at: Date.now(), name: op?.name ?? 'Posizione', fen }, ...c.spots.filter((x) => x.fen !== fen)].slice(0, 40) }), false); say('Posizione salvata'); }}>Salva</button><button class="btn" onClick={() => copy(fen, 'Posizione copiata')}>Copia</button><button class="btn" onClick={() => shot(fen, s.view)}>Immagine</button>{(s.xs.length > 0 || s.start !== START) && <button class="btn" onClick={() => load(START)}>Ricomincia</button>}</div>
+          <div class="row"><button class="btn" onClick={() => setEdit(true)}>Componi</button><button class="btn" onClick={() => playFrom(fen, turn)} disabled={over}>Gioca da qui</button><button class="btn" onClick={() => { mark((c) => ({ spots: [{ at: Date.now(), name: op?.name ?? 'Posizione', fen }, ...c.spots.filter((x) => x.fen !== fen)].slice(0, 40) }), false); say('Posizione salvata'); }}>Salva</button><button class="btn" onClick={() => copy(fen, 'Posizione copiata')}>Copia</button>{!inClaude && <button class="btn" onClick={() => shot(fen, s.view)}>Immagine</button>}{(s.xs.length > 0 || s.start !== START) && <button class="btn" onClick={() => load(START)}>Ricomincia</button>}</div>
           <form class="inline" onSubmit={(e) => { e.preventDefault(); paste(text); }}><input aria-label="Incolla una posizione o una partita" placeholder="Incolla una posizione (FEN) o una partita (PGN)" value={text} onInput={(e) => setText(e.currentTarget.value)} /><button class="btn" disabled={!text.trim()}>Apri</button></form>
           {club.value.spots.length > 0 && <div><h3>Salvate</h3><div class="grid4 tight">{club.value.spots.slice(0, 8).map((p) => <div class="mini" key={p.at}><button onClick={() => load(p.fen)}><Board small fen={p.fen} view="w" /><b>{p.name}</b></button><button class="tiny" aria-label="Elimina" onClick={() => mark((c) => ({ spots: c.spots.filter((x) => x.at !== p.at) }), false)}><Icon n="trash" /></button></div>)}</div></div>}
         </div>
