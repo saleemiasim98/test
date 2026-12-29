@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals';
-import { CAST, delivery, line, sentences, whoFor, type Line, type Scene, type Who } from '../core/cast';
+import { breaths, CAST, delivery, line, whoFor, type Line, type Scene, type Who } from '../core/cast';
 import { spoken } from '../core/tutor';
-import { inClaude, tts } from '../platform';
-import { cast, phrase, rate, sound, voice } from '../store';
+import { tts } from '../platform';
+import { cast, phrase, picks, rate, sound, voice } from '../store';
 import { forget, neural, RATE, render, warm } from '../voice/neural';
 let ctx: AudioContext | null = null;
 /** Un tocco di legno, sintetizzato: niente file audio da scaricare. */
@@ -34,24 +34,26 @@ export const knockSan = (san: string) => knock(/[+#]/.test(san) ? 'check' : san.
 /** Chi sta parlando adesso: gli avatar muovono la bocca guardando qui. */
 export const talking = signal<Who | null>(null);
 
-// ---- voci del browser: si usano da sole solo quelle davvero naturali (Edge su Windows ne ha). Le altre suonano da robot, meglio leggere.
+// ---- voci naturali del browser. Edge ne ha di ottime, gratis, senza scaricare niente. Quelle normali di Windows e Chrome suonano da robot: mai usate.
+export type Natural = { id: string; name: string; it: boolean };
 let voices: SpeechSynthesisVoice[] = [];
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-export const natural = signal(0);
+export const natural = signal<Natural[]>([]);
+const short = (n: string) => n.replace(/^Microsoft /, '').replace(/ Online.*| - .*| \(.*/g, '').replace(/Multilingual$/, '');
 const load = () => {
-  voices = synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('it') && /natural|neural|premium|enhanced/i.test(v.name)) ?? [];
-  natural.value = voices.length;
+  const all = (synth?.getVoices() ?? []).filter((v) => /natural|neural|premium|enhanced/i.test(v.name) && !/undefined/.test(v.name)), it = all.filter((v) => /^it/i.test(v.lang));
+  // le voci multilingue parlano italiano con un filo d'accento: in fondo alla lista, per chi le vuole
+  voices = it.length ? [...it, ...all.filter((v) => !/^it/i.test(v.lang) && /multilingual/i.test(v.name))] : [];
+  natural.value = voices.map((v) => ({ id: v.name, name: short(v.name), it: /^it/i.test(v.lang) }));
 };
 load();
 synth?.addEventListener?.('voiceschanged', load);
-const MALE = /diego|giuseppe|benigno|calimero|cataldo|gianni|lisandro|rinaldo|cosimo|luca|marcello/i;
-function browserVoice(who: Who) {
-  const same = voices.filter((v) => MALE.test(v.name) === CAST[who].male), list = same.length ? same : voices;
-  return list[(Object.keys(CAST) as Who[]).filter((k) => CAST[k].male === CAST[who].male).indexOf(who) % list.length];
+export function browserVoice(who: Who): SpeechSynthesisVoice | undefined {
+  return voices.find((v) => v.name === picks.value[who]) ?? CAST[who].natural.map((n) => voices.find((v) => v.name.includes(n))).find(Boolean) ?? voices[0];
 }
 
-/** Da dove esce la voce in questo momento. */
-export const source = (): 'claude' | 'neural' | 'browser' | null => (tts.value ? 'claude' : neural.value.s === 'ready' ? 'neural' : !inClaude && natural.value ? 'browser' : null);
+/** Da dove esce la voce in questo momento. Le naturali del browser vincono sempre. */
+export const source = (): 'claude' | 'neural' | 'browser' | null => (natural.value.length ? 'browser' : tts.value ? 'claude' : neural.value.s === 'ready' ? 'neural' : null);
 export const canTalk = () => source() !== null;
 
 let playing: AudioBufferSourceNode | null = null;
@@ -69,14 +71,13 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => {
   signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
 });
 /** Suona una frase e muove la bocca dell'avatar col volume vero. */
-function play(w: Float32Array<ArrayBuffer>, reel: number, signal: AbortSignal): Promise<void> {
+function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> {
   return new Promise((ok) => {
     unlock();
     if (!ctx || signal.aborted) return ok();
     const b = ctx.createBuffer(1, w.length, RATE), s = ctx.createBufferSource(), an = ctx.createAnalyser(), buf = new Float32Array(512);
     b.copyToChannel(w, 0);
     s.buffer = b;
-    s.playbackRate.value = reel;
     an.fftSize = 512;
     s.connect(an).connect(ctx.destination);
     let live = true, y = 0;
@@ -98,7 +99,7 @@ function play(w: Float32Array<ArrayBuffer>, reel: number, signal: AbortSignal): 
       ok();
     };
     const cut = () => { try { s.stop(); } catch { /* già finita */ } end(); };
-    const limit = setTimeout(end, (w.length / RATE / reel) * 1000 + 1500); // se l'audio è bloccato non si resta appesi
+    const limit = setTimeout(end, (w.length / RATE) * 1000 + 1500); // se l'audio è bloccato non si resta appesi
     signal.addEventListener('abort', cut, { once: true });
     s.onended = end;
     playing = s;
@@ -118,7 +119,7 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
       const t = tts.value!, stop = () => t.stop();
       signal.addEventListener('abort', stop, { once: true });
       talking.value = l.by;
-      try { await t.speak(spoken(l.text).slice(0, 1990), { rate: Math.max(0.7, Math.min(1.5, d.speed)), voice: CAST[l.by].tone }); } catch { if (!signal.aborted) await read(l.text, signal); } finally { signal.removeEventListener('abort', stop); }
+      try { await t.speak(spoken(l.text).slice(0, 1990), { rate: Math.max(0.9, Math.min(1.3, d.speed)), voice: CAST[l.by].tone }); } catch { if (!signal.aborted) await read(l.text, signal); } finally { signal.removeEventListener('abort', stop); }
     } else if (from === 'neural') {
       signal.addEventListener('abort', forget, { once: true });
       const off = new Promise<null>((ok) => signal.addEventListener('abort', () => ok(null), { once: true }));
@@ -127,17 +128,17 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
         if (signal.aborted) break;
         if (!w) { await wait(900, signal); continue; }
         talking.value = l.by;
-        await play(w, d.reel, signal);
+        await play(w, signal);
         await wait(d.gap, signal);
       }
       signal.removeEventListener('abort', forget);
     } else {
-      const v = browserVoice(l.by);
+      const v = browserVoice(l.by)!;
       talking.value = l.by;
-      for (const part of sentences(l.text)) {
+      for (const part of breaths(l.text)) {
         if (signal.aborted) break;
         await new Promise<void>((ok) => {
-          const u = new SpeechSynthesisUtterance(part), limit = setTimeout(done, 5000 + part.length * 150);
+          const u = new SpeechSynthesisUtterance(part), limit = setTimeout(done, 6000 + part.length * 160);
           function done() {
             clearTimeout(limit);
             signal.removeEventListener('abort', stop);
@@ -148,7 +149,6 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
           u.voice = v;
           u.lang = v.lang;
           u.rate = d.speed;
-          u.pitch = CAST[l.by].pitch;
           u.onend = u.onerror = done;
           synth!.speak(u);
         });

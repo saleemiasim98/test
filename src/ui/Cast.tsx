@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CAST, WHO, type Choice, type Who } from '../core/cast';
-import { inClaude, tts } from '../platform';
-import { cast, rate, voice } from '../store';
+import { inClaude } from '../platform';
+import { cast, go, picks, rate, voice } from '../store';
 import { ARCHIVE } from '../voice/files';
 import { cancel, neural, remove, TOTAL, unpack, wake } from '../voice/neural';
-import { hush, source, talking, unlock, utter } from './audio';
+import { browserVoice, hush, natural, source, talking, unlock, utter } from './audio';
 import { Bar } from './bits';
 
 const DARK = '#241a38';
@@ -26,20 +26,27 @@ export function Avatar({ who, small }: { who: Who; small?: boolean }) {
 /** Se le voci sono già state scaricate le sveglia, senza chiedere niente alla rete. */
 export const rouse = () => { if (!inClaude && voice.value === 'on') void wake(false); };
 const mb = (n: number) => Math.round(n / 1e6);
+/** Le voci buone ci sono già, ma solo in Edge. */
+export const BetterInEdge = () => (
+  <div class="offer"><b>Le voci più naturali sono in Microsoft Edge</b><p>Sono gratis, in italiano, e non c’è niente da scaricare. {inClaude ? 'Apri questa pagina in Edge.' : location.protocol === 'file:' ? 'Clic destro su Secondo.html, «Apri con», Microsoft Edge.' : 'Apri questo indirizzo in Edge.'}</p>{!inClaude && <button class="link" onClick={() => go('info/dati')}>Porta di là anche i tuoi progressi</button>}</div>
+);
 /** Scaricare le voci, o dire a che punto sono. Dentro Claude non serve: la voce la mette lui. */
 export function Voices() {
   const n = neural.value, pick = useRef<HTMLInputElement>(null);
-  if (inClaude) return null;
-  if (n.s === 'ready') return <p class="soft">Le cinque voci sono su questo dispositivo e funzionano anche senza connessione. <button class="link" onClick={remove}>Toglile e libera {mb(TOTAL)} MB</button></p>;
+  if (natural.value.length) return null;
+  if (inClaude) return <BetterInEdge />;
+  if (n.s === 'ready') return <div class="fetch"><BetterInEdge /><p class="soft">Per ora uso le voci scaricate su questo dispositivo. <button class="link" onClick={remove}>Toglile e libera {mb(TOTAL)} MB</button></p></div>;
   if (n.s === 'wake') return <p>Sveglio la compagnia…</p>;
   if (n.s === 'open') return <div class="fetch"><p>Apro l'archivio. Ci vuole meno di un minuto.</p><Bar v={n.part * 100} /></div>;
   if (n.s === 'get') return <div class="fetch"><p>Scarico le voci: {mb(n.got)} di {mb(TOTAL)} MB. Puoi usare tutto il resto intanto.</p><Bar v={(n.got / TOTAL) * 100} /><button class="btn" onClick={cancel}>Ferma</button></div>;
   return (
     <div class="fetch">
-      {n.s === 'error' ? <p><b>{n.why}</b> Riprova, quello che è già arrivato non si riscarica.</p> : <p>Ogni personaggio ha una voce sua, naturale, che gira sul tuo dispositivo. Si scaricano una volta sola: {mb(TOTAL)} MB, meglio col Wi‑Fi.</p>}
-      <div class="row"><button class="btn main" onClick={() => (unlock(), wake(true))}>{n.s === 'error' ? 'Riprova' : 'Scarica le voci'}</button></div>
+      {n.s === 'error' ? <p><b>{n.why}</b> Riprova, quello che è già arrivato non si riscarica.</p> : <BetterInEdge />}
+      <details open={n.s === 'error'}><summary>Oppure resta in questo browser</summary><div class="fetch"><p>Si possono scaricare voci che girano sul dispositivo ({mb(TOTAL)} MB). Sono meno naturali di quelle di Edge.</p>
+      <div class="row"><button class="btn" onClick={() => (unlock(), wake(true))}>{n.s === 'error' ? 'Riprova' : 'Scarica le voci'}</button></div>
       {n.s === 'error' && <p class="soft">Se non va nemmeno così, fallo a mano: <a class="link" href={ARCHIVE}>scarica questo archivio</a> (129 MB) e poi <button class="link" onClick={() => pick.current?.click()}>sceglilo qui</button>, senza aprirlo.</p>}
       <input ref={pick} type="file" accept=".bz2,.tar,application/x-bzip2" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) unpack(f); }} />
+      </div></details>
     </div>
   );
 }
@@ -65,6 +72,10 @@ export function CastPicker() {
         <span><b>{name}</b><small>{bio}</small></span>
       </button>
       {k !== 'tutti' && can && <button class="btn" aria-label={'Ascolta ' + name} onClick={() => hear(k)}>{busy === k && talking.value !== k ? 'Arriva…' : 'Ascolta'}</button>}
+      {k !== 'tutti' && natural.value.length > 1 && <select aria-label={'Voce di ' + name} value={browserVoice(k)?.name} onChange={(e) => { picks.value = { ...picks.value, [k]: e.currentTarget.value }; hear(k); }}>
+        <optgroup label="Italiane">{natural.value.filter((v) => v.it).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+        {natural.value.some((v) => !v.it) && <optgroup label="Straniere, con accento">{natural.value.filter((v) => !v.it).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>}
+      </select>}
     </li>
   );
   return (
@@ -80,10 +91,10 @@ export function VoiceSettings() {
     <div class="voice">
       <CastPicker />
       <Voices />
-      {source() === 'browser' && <p class="soft">Intanto uso le voci naturali di questo browser.</p>}
+      {source() === 'browser' && <p class="soft">Uso le voci naturali di questo browser. Serve la connessione. Per ogni personaggio puoi scegliere quella che preferisci.</p>}
       <label>Velocità<input type="range" min="0.8" max="1.4" step="0.05" value={rate.value} onInput={(e) => (rate.value = e.currentTarget.value)} /></label>
       <div class="row"><button class="btn" aria-pressed={voice.value === 'on'} onClick={() => ((voice.value = voice.value === 'on' ? 'off' : 'on'), hush())}>{voice.value === 'on' ? 'Spegni la voce' : 'Accendi la voce'}</button></div>
-      {tts.value && <p class="soft">Dentro Claude le voci disponibili sono quattro: Ottone e Olmo hanno la stessa, con un passo diverso.</p>}
+      {source() === 'claude' && <p class="soft">Dentro Claude le voci disponibili sono quattro: Ottone e Olmo hanno la stessa, con un passo diverso.</p>}
     </div>
   );
 }

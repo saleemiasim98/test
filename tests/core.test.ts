@@ -1,4 +1,4 @@
-import { aloud, CAST, delivery, line, sentences, WHO } from '../src/core/cast';
+import { aloud, breaths, CAST, delivery, line, sentences, WHO } from '../src/core/cast';
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { apply, bestCaptureOf, exchange, hanging, openedLines, parseBoard, pinsBy, sqIdx, sqName } from '../src/core/board';
@@ -144,6 +144,12 @@ describe('compagnia', () => {
     expect(sentences(long).length).toBeGreaterThan(1);
     expect(sentences(long).join(' ')).toBe(aloud(long));
     expect(sentences('Bene. Sì! Perché?')).toEqual(['Bene.', 'Sì!', 'Perché?']);
+  });
+  it('alle voci naturali arrivano frasi intere, mai spezzate a metà', () => {
+    const t = 'Il tuo pedone in e5 era attaccato. Meglio cavallo in c6. Difendi il pedone. '.repeat(9), b = breaths(t);
+    expect(b.join(' ')).toBe(aloud(t));
+    for (const x of b) (expect(x.length).toBeLessThan(430), expect(x).toMatch(/\.$/));
+    expect(breaths('Bene. Sì! Perché?')).toEqual(['Bene. Sì! Perché?']);
   });
   it('dà la parola a chi serve, o sempre allo stesso', () => {
     expect(line('tutti', 'loss', 'Persa.', pick).by).toBe('bruma');

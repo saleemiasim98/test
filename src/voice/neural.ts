@@ -195,7 +195,7 @@ function next() {
   }
 }
 function make(text: string, l: Pick<Line, 'by' | 'scene'>, rate: number, urgent: boolean): Promise<Float32Array<ArrayBuffer> | null> {
-  const sid = CAST[l.by].sid, speed = +Math.max(delivery(l.by, l.scene, rate).synth, text.length < 32 ? 1 : 0).toFixed(2), k = `${sid}|${speed}|${text}`, hit = cache.get(k);
+  const sid = CAST[l.by].sid, speed = +Math.max(delivery(l.by, l.scene, rate).speed, text.length < 32 ? 1 : 0.93).toFixed(2), k = `${sid}|${speed}|${text}`, hit = cache.get(k);
   if (hit) return Promise.resolve(hit);
   let j = slots.find((s) => s.now?.k === k)?.now ?? todo.find((x) => x.k === k);
   if (!j) {

@@ -9,10 +9,10 @@ export type Line = { by: Who; scene: Scene; text: string };
 
 type Face = {
   name: string; what: string; bio: string;
-  /** voce neurale, velocità di base, pausa fra le frasi in millisecondi, altezza (solo per le voci del browser) */
+  /** voce scaricata, velocità, pausa fra le frasi in millisecondi. La voce non si altera mai: rallentarla o abbassarla la fa sembrare finta. */
   sid: number; speed: number; gap: number;
-  /** velocità del nastro: sotto 1 la voce è più lenta e più profonda, sopra è più svelta e acuta */
-  reel: number; pitch: number; male: boolean;
+  /** voci naturali del browser, dalla preferita in giù */
+  natural: string[];
   /** tono fra quelli offerti da Claude */
   tone: string;
   sample: string; persona: string;
@@ -22,14 +22,14 @@ type Face = {
 export const CAST: Record<Who, Face> = {
   viola: {
     name: 'Viola', what: 'la volpe', bio: 'Chiara e diretta. Ti fa le domande giuste e non gira intorno alle cose.',
-    sid: 0, speed: 1.05, gap: 170, reel: 1, pitch: 1, male: false, tone: 'buttery',
+    sid: 0, speed: 1.03, gap: 140, natural: ['Isabella', 'Elsa'], tone: 'buttery',
     sample: 'Prima di muovere, una domanda sola. Cosa sta attaccando lui, adesso?',
     persona: 'Sei Viola, una volpe: sveglia, concreta, amichevole. Vai al punto e fai domande che fanno pensare.',
     says: {},
   },
   bruma: {
     name: 'Bruma', what: 'la lumaca', bio: 'Calmissima. Non alza la voce nemmeno quando lasci lì la donna.',
-    sid: 4, speed: 0.88, gap: 480, reel: 0.93, pitch: 0.92, male: false, tone: 'airy',
+    sid: 4, speed: 0.95, gap: 300, natural: ['Elsa', 'Isabella'], tone: 'airy',
     sample: 'Respira. La donna l’hai persa, ma il tè è ancora caldo. Guardiamo insieme, piano.',
     persona: 'Sei Bruma, una lumaca: calmissima, lenta, rilassante, con un umorismo asciutto e gentile. Frasi brevi, parole morbide, mai fretta.',
     says: {
@@ -51,7 +51,7 @@ export const CAST: Record<Who, Face> = {
   },
   pepe: {
     name: 'Pepe', what: 'il granchio', bio: 'Si entusiasma per tutto e pensa di lato. Impossibile restare seri.',
-    sid: 5, speed: 1.14, gap: 90, reel: 1.07, pitch: 1.18, male: true, tone: 'glassy',
+    sid: 5, speed: 1.08, gap: 90, natural: ['Diego', 'Giuseppe'], tone: 'glassy',
     sample: 'Alt alt alt! Fermi tutti! Questa mossa è talmente bella che cammino dritto!',
     persona: 'Sei Pepe, un granchio: entusiasta, buffo, teatrale, sempre un po’ di lato. Fai ridere, ma la spiegazione resta giusta e semplice.',
     says: {
@@ -73,7 +73,7 @@ export const CAST: Record<Who, Face> = {
   },
   ottone: {
     name: 'Ottone', what: 'il gufo', bio: 'Professore severo. Quando dice «corretto» vale doppio.',
-    sid: 7, speed: 1, gap: 260, reel: 0.97, pitch: 0.82, male: true, tone: 'rounded',
+    sid: 7, speed: 1, gap: 200, natural: ['Giuseppe', 'Diego'], tone: 'rounded',
     sample: 'Corretto. Non lo dico spesso, quindi goditelo. Adesso la prossima.',
     persona: 'Sei il professor Ottone, un gufo: severo, preciso, asciutto, ma giusto. Pochi complimenti, tutti meritati.',
     says: {
@@ -95,7 +95,7 @@ export const CAST: Record<Who, Face> = {
   },
   olmo: {
     name: 'Olmo', what: 'l’orso', bio: 'Il nonno della compagnia. Voce profonda, coperta sulle gambe, tante storie.',
-    sid: 9, speed: 0.94, gap: 340, reel: 0.95, pitch: 0.7, male: true, tone: 'rounded',
+    sid: 9, speed: 0.97, gap: 240, natural: ['Giuseppe', 'Diego'], tone: 'rounded',
     sample: 'Vieni, siediti qui vicino. Ti racconto di quella volta che ho perso con un vantaggio di due torri.',
     persona: 'Sei Olmo, un vecchio orso: bonario, profondo, paziente, racconti le cose come accanto a un camino. Un paragone semplice ogni tanto, mai più di uno.',
     says: {
@@ -134,12 +134,11 @@ export function line(c: Choice, scene: Scene, text: string, pick: Pick): Line {
   return { by, scene, text: `${extra} ${text}`.trim() };
 }
 
-const PACE: Partial<Record<Scene, number>> = { loss: 0.96, stuck: 0.94, rest: 0.94, end: 0.98, line: 0.98, yes: 1.03, wow: 1.05, praise: 1.05, win: 1.03, stop: 1 };
-/** Passo, sintesi, nastro e pausa giusti per questo personaggio in questo momento. `rate` è la scelta dell'utente, 1.05 è il centro. */
-export function delivery(by: Who, scene: Scene, rate: number): { speed: number; synth: number; reel: number; gap: number } {
-  const f = CAST[by], k = (rate || 1.05) / 1.05, speed = Math.max(0.7, Math.min(1.6, f.speed * (PACE[scene] ?? 1) * k));
-  // sotto 0.93 la sintesi ripete le parole: il resto della lentezza lo fanno il nastro e le pause
-  return { speed, synth: Math.max(0.93, speed / f.reel), reel: f.reel, gap: Math.round(f.gap / k) };
+const PACE: Partial<Record<Scene, number>> = { loss: 0.98, stuck: 0.97, rest: 0.97, wow: 1.02, praise: 1.02 };
+/** Passo e pausa giusti per questo personaggio in questo momento. `rate` è la scelta dell'utente, 1.05 è il centro. */
+export function delivery(by: Who, scene: Scene, rate: number): { speed: number; gap: number } {
+  const f = CAST[by], k = (rate || 1.05) / 1.05, speed = Math.max(0.8, Math.min(1.4, f.speed * (PACE[scene] ?? 1) * k));
+  return { speed, gap: Math.round(f.gap / k) };
 }
 
 const FILE: Record<string, string> = { a: 'a', b: 'bi', c: 'ci', d: 'di', e: 'e', f: 'effe', g: 'gi', h: 'acca' };
@@ -159,6 +158,19 @@ export function sentences(s: string): string[] {
       x = x.slice(cut + 2);
     }
     if (/[\p{L}\d]/u.test(x)) out.push(x);
+  }
+  return out;
+}
+
+/** Per le voci naturali il testo resta intero, a blocchi di frasi: spezzarlo toglie l'intonazione. */
+export function breaths(s: string, max = 420): string[] {
+  const out: string[] = [];
+  for (const x of aloud(s).match(/[^.!?]+[.!?]*/g) ?? []) {
+    const t = x.trim();
+    if (!t) continue;
+    const l = out[out.length - 1];
+    if (l && l.length + t.length < max) out[out.length - 1] = l + ' ' + t;
+    else out.push(t);
   }
   return out;
 }

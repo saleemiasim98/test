@@ -366,7 +366,7 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
 
         {home ? (
           <div class="scroll">
-            {voice.value === 'on' && !canTalk() && <div class="offer"><Voices /></div>}
+            {voice.value === 'on' && !canTalk() && <Voices />}
             <River a={a} me={me} at={0} onPick={(p) => main(p)} tall />
             <Report g={g} a={a} me={me} jump={(p) => main(p)} />
           </div>

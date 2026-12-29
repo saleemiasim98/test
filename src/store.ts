@@ -1,9 +1,9 @@
 import { computed, effect, signal } from '@preact/signals';
 import * as db from './core/db';
-import type { Choice } from './core/cast';
+import type { Choice, Who } from './core/cast';
 import { inClaude } from './platform';
 import { download, readShare } from './core/chesscom';
-import { analyze, gameFromPgn, splitPgns, upgrade, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
+import { analyze, gameFromPgn, moverOf, splitPgns, upgrade, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
 import { getPool } from './core/engine';
 import { badHabits, type Verdict } from './core/home';
 import { drills, mood, profile, habits, type Item } from './core/coach';
@@ -28,6 +28,9 @@ export const sound = saved<'on' | 'off'>('sound', 'on');
 export const voice = saved<'on' | 'off'>('voice', 'on');
 export const cast = saved<Choice>('cast', 'tutti');
 export const rate = saved<string>('rate', '1.05');
+/** La voce naturale scelta per ogni personaggio, se diversa da quella proposta. */
+export const picks = signal<Partial<Record<Who, string>>>((() => { try { return JSON.parse(ls.get('picks', '{}')); } catch { return {}; } })());
+effect(() => ls.set('picks', JSON.stringify(picks.value)));
 /** Revisione: quando parla, se ti fa provare prima di dirti l'errore, di chi mostra i momenti chiave, se il motore risponde da solo nelle prove. */
 export const talk = saved<'all' | 'key'>('talk', 'all');
 export const askFirst = saved<'on' | 'off'>('askFirst', 'off');
@@ -237,6 +240,8 @@ export async function analyzeMany(ids: string[]) {
   }
   batch.value = null;
   job.value = null;
+  const gems = todo.reduce((n, id) => { const a = analyses.value.get(id), me = games.value.get(id)?.me; return n + (a && me ? a.plies.filter((p, i) => p.cls === 'brilliant' && moverOf(a, i) === me).length : 0); }, 0);
+  if (gems) say(gems === 1 ? 'Hai fatto una mossa geniale: la trovi in Partite, sotto Geniali.' : `Hai fatto ${gems} mosse geniali: le trovi in Partite, sotto Geniali.`);
 }
 export const stopBatch = () => ctl?.abort();
 export async function eraseAll() {
@@ -318,3 +323,22 @@ export type Seat = { id: string; bot: string | null; elo: number; me: 'w' | 'b';
 const readSeat = (): Seat | null => { try { return JSON.parse(ls.get('seat', 'null')); } catch { return null; } };
 export const seat = signal<Seat | null>(readSeat());
 effect(() => ls.set('seat', JSON.stringify(seat.value)));
+
+// ---- cambiare browser senza perdere niente
+type Pack = { secondo: 1; ls: Record<string, string>; games: Game[]; analyses: Analysis[]; cards: db.Card[]; eye: db.EyeRun[] };
+export async function pack(): Promise<Blob> {
+  const keep: Record<string, string> = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith('secondo.')) keep[k] = localStorage.getItem(k)!; }
+  const [games, analyses, cards, eye] = await Promise.all([db.all('games'), db.all('analyses'), db.all('cards'), db.all('eye')]);
+  return new Blob([JSON.stringify({ secondo: 1, ls: keep, games, analyses, cards, eye } satisfies Pack)], { type: 'application/json' });
+}
+/** Aggiunge a quello che c'è già qui; poi la pagina riparte. */
+export async function unpackAll(f: Blob): Promise<void> {
+  const p = JSON.parse(await f.text()) as Pack;
+  if (p.secondo !== 1 || !Array.isArray(p.games)) throw new Error('non è un file di Secondo');
+  await db.put('games', p.games);
+  await db.put('analyses', p.analyses);
+  await db.put('cards', p.cards);
+  await db.put('eye', p.eye);
+  for (const [k, v] of Object.entries(p.ls)) if (k.startsWith('secondo.') && typeof v === 'string') localStorage.setItem(k, v);
+}

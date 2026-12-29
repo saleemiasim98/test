@@ -20,10 +20,11 @@ Inserisci il tuo nickname di chess.com, oppure incolla un PGN.
 - **E se…** Muovi i pezzi in qualsiasi momento, di tutti e due i colori: ogni prova viene commentata e resta nella lista delle mosse.
 - **Analisi.** Tre linee del motore dal vivo, pezzi in pericolo, linee aperte, controllo delle case, e cosa hai giocato tu in quella posizione nelle altre partite.
 - **Domande.** Chiedi scrivendo o parlando. Dentro Claude risponde Claude, con Stockfish in mano.
-- **Cinque personaggi, cinque voci.** Viola la volpe, Bruma la lumaca (calmissima), Pepe il granchio, Ottone il gufo, Olmo l'orso. Si danno il cambio secondo il momento, oppure ne scegli uno. Le voci sono neurali, si scaricano una volta (149 MB) e girano sul dispositivo.
+- **Cinque personaggi, cinque voci.** Viola la volpe, Bruma la lumaca (calmissima), Pepe il granchio, Ottone il gufo, Olmo l'orso. Si danno il cambio secondo il momento, oppure ne scegli uno. Le voci migliori sono quelle naturali di Microsoft Edge: si usano da sole, gratis, e per ogni personaggio puoi scegliere la tua. Negli altri browser si possono scaricare voci che girano sul dispositivo (149 MB), meno naturali.
 - **Gioca.** Undici avversari dal principiante a Stockfish, più uno su misura. Con l'istruttore accanto ti ferma prima di un errore grave.
 - **Problemi.** 10.800 posizioni con punteggio, problema del giorno, raffiche e 27 temi, oltre ai tuoi errori a ripetizione distanziata.
 - **Impara.** Quindici lezioni da giocare, dieci aperture da ripetere a memoria, coordinate e notazione, finali, tredici partite celebri in cui indovinare la mossa.
+- **Mosse geniali.** Nella lista delle partite il segno **!!** porta dritto alla mossa, e il filtro *Geniali* le raccoglie tutte.
 - **Analisi libera.** Componi o incolla una posizione, muovi, salva, gioca da lì.
 - **Istruttore.** Errori ordinati per quanto ti costano, stile di gioco, resa per fascia oraria e dopo due sconfitte di fila.
 - **Errori di apertura che ripeti.** Trova le posizioni in cui torni sempre e la mossa sbagliata che ci giochi ogni volta.

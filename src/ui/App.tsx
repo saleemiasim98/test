@@ -1,6 +1,6 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { inClaude } from '../platform';
-import { batch, bundle, dueNow, eraseAll, go, mine, nick, ready, route, say, sound, stopBatch, theme, toast } from '../store';
+import { batch, bundle, dueNow, eraseAll, go, mine, nick, pack, ready, route, say, sound, stopBatch, theme, toast, unpackAll } from '../store';
 import { VoiceSettings } from './Cast';
 import { Icon } from './bits';
 import { Games } from './Games';
@@ -50,7 +50,8 @@ export function App() {
 }
 
 function Info() {
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState(false), pick = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (route.value === 'info/dati') document.getElementById('dati')?.scrollIntoView(); }, []);
   return (
     <div class="page narrow prefs">
       <h1>Impostazioni</h1>
@@ -66,8 +67,10 @@ function Info() {
       {!inClaude && mine.value.length > 0 && <><h2>Parlare con Claude</h2>
         <p>Nella versione dentro Claude l'istruttore risponde a qualsiasi domanda. Lì chess.com non è raggiungibile: copia le partite da qui e incollale di là, tutte insieme.</p>
         <div class="row"><button class="btn" onClick={() => navigator.clipboard.writeText(bundle()).then(() => say(`${Math.min(60, mine.value.length)} partite copiate: incollale nella versione dentro Claude`), () => say('Il browser non permette di copiare', true))}>Copia le ultime {Math.min(60, mine.value.length)} partite</button></div></>}
-      <h2>I tuoi dati</h2>
-      <p>Partite, analisi ed esercizi stanno solo in questo browser. Cambiando dispositivo basta reinserire il nickname.</p>
+      <h2 id="dati">I tuoi dati</h2>
+      <p>Partite, analisi ed esercizi stanno solo in questo browser. Per passare a un altro browser o dispositivo, salva tutto in un file e caricalo di là.</p>
+      {!inClaude && <div class="row"><button class="btn" onClick={async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(await pack()); a.download = 'secondo-dati.json'; a.click(); say('File salvato fra i download'); }}>Salva tutto in un file</button><button class="btn" onClick={() => pick.current?.click()}>Carica un file</button>
+        <input ref={pick} type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.currentTarget.files?.[0]; if (!f) return; try { await unpackAll(f); location.reload(); } catch (x) { say('Quel file non va bene: ' + (x as Error).message, true); } }} /></div>}
       <div class="row">{sure ? <><button class="btn danger" onClick={async () => { await eraseAll(); setSure(false); say('Dati cancellati'); go(''); }}>Sì, cancella tutto</button><button class="btn" onClick={() => setSure(false)}>Annulla</button></> : <button class="btn" onClick={() => setSure(true)}>Cambia nickname o cancella i dati</button>}</div>
       <h2>Come funziona</h2>
       <p>Le valutazioni sono di Stockfish 19, che gira qui dentro. Le spiegazioni sono calcolate sulla posizione: chi attacca chi, chi riprende, quali linee si aprono. La precisione usa la formula pubblica di Lichess, quindi può differire di qualche punto da quella di chess.com.</p>
