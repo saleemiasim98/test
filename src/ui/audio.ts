@@ -50,12 +50,10 @@ const browserVoice = (who: Who) => voices.find((v) => v.name.includes(CAST[who].
 export const source = (): 'zonos' | 'claude' | 'browser' | null => (z.zonos.value.s === 'ready' ? 'zonos' : natural.value ? 'browser' : tts.value ? 'claude' : null);
 export const canTalk = () => source() !== null;
 
-let playing: AudioBufferSourceNode | null = null;
 export const hush = () => {
   turn?.abort();
   synth?.cancel();
   tts.value?.stop();
-  try { playing?.stop(); } catch { /* già finita */ }
 };
 /** Da chiamare al primo clic: i browser lasciano partire il suono solo dopo un gesto. */
 export const unlock = () => { try { ctx ??= new AudioContext(); void ctx.resume(); } catch { /* niente audio */ } };
@@ -65,41 +63,49 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => {
   const t = setTimeout(ok, ms);
   signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
 });
+/** Il browser tiene l'audio fermo finché non c'è un gesto. Quello che si avvia da fermo resta in coda e poi parte tutto insieme: quindi si controlla prima. */
+async function awake(signal: AbortSignal): Promise<boolean> {
+  unlock();
+  for (let i = 0; i < 12 && ctx && ctx.state !== 'running' && !signal.aborted; i++) await wait(25, signal);
+  return ctx?.state === 'running';
+}
 /** Suona un pezzo e fa respirare il bordo del ritratto col volume vero. */
-function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> {
+async function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> {
+  if (!(await awake(signal))) return wait((w.length / z.RATE) * 1000, signal);
+  if (signal.aborted || !ctx) return;
+  const c = ctx;
   return new Promise((ok) => {
-    unlock();
-    if (!ctx || signal.aborted) return ok();
-    const b = ctx.createBuffer(1, w.length, z.RATE), s = ctx.createBufferSource(), an = ctx.createAnalyser(), buf = new Float32Array(512);
+    const b = c.createBuffer(1, w.length, z.RATE), s = c.createBufferSource(), an = c.createAnalyser(), buf = new Float32Array(512);
     b.copyToChannel(w, 0);
     s.buffer = b;
     an.fftSize = 512;
-    s.connect(an).connect(ctx.destination);
+    s.connect(an).connect(c.destination);
     let live = true, y = 0;
-    const lips = () => {
+    const glow = () => {
       if (!live) return;
       an.getFloatTimeDomainData(buf);
       let e = 0;
       for (const v of buf) e += v * v;
       y = y * 0.5 + Math.min(1, Math.sqrt(e / buf.length) * 7) * 0.5;
       document.querySelectorAll<HTMLElement>('.av.on').forEach((x) => x.style.setProperty('--loud', y.toFixed(2)));
-      requestAnimationFrame(lips);
+      requestAnimationFrame(glow);
     };
+    // comunque finisca, il suono si ferma e si stacca: niente resta in sospeso
     const end = () => {
       if (!live) return;
       live = false;
       clearTimeout(limit);
-      signal.removeEventListener('abort', cut);
-      if (playing === s) playing = null;
+      signal.removeEventListener('abort', end);
+      try { s.stop(); } catch { /* già finita */ }
+      s.disconnect();
+      an.disconnect();
       ok();
     };
-    const cut = () => { try { s.stop(); } catch { /* già finita */ } end(); };
-    const limit = setTimeout(end, (w.length / z.RATE) * 1000 + 1500); // se l'audio è bloccato non si resta appesi
-    signal.addEventListener('abort', cut, { once: true });
+    const limit = setTimeout(end, (w.length / z.RATE) * 1000 + 1500);
+    signal.addEventListener('abort', end, { once: true });
     s.onended = end;
-    playing = s;
     s.start();
-    lips();
+    glow();
   });
 }
 const read = (text: string, signal: AbortSignal) => wait(700 + text.length * 42, signal);
