@@ -144,3 +144,6 @@ let live: Engine | null = null;
 export const getPool = () => (pool ??= new Pool(Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1))));
 /** Motore dedicato alla posizione sotto gli occhi: risponde anche mentre il gruppo lavora. */
 export const getLive = () => (live ??= new Engine());
+let watch: Engine | null = null;
+/** Motore della scheda Analisi: continua a pensare finché resti sulla posizione. */
+export const getWatch = () => (watch ??= new Engine());

@@ -13,7 +13,7 @@ export type Game = {
   white: string; black: string; wr?: number; br?: number; result: string; how?: string;
   me: Color | null; outcome: Outcome | null; owner?: string;
 };
-export type Cls = 'brilliant' | 'great' | 'best' | 'good' | 'book' | 'forced' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
+export type Cls = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'forced' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
 export type Tag =
   | 'enprise' | 'ignored' | 'opened' | 'undefended' | 'poison' | 'fork' | 'pin' | 'mate' | 'seq' | 'stalemate'
   | 'miss-mate' | 'miss-free' | 'miss-fork' | 'far';
@@ -204,8 +204,21 @@ export function meritOf(A: Board, uci: string, ev: Eval, mover: Color, mateIfNot
 
 // ---------------------------------------------------------------- analisi
 
+/** Le analisi salvate prima che esistesse "ottima" si aggiornano da sole. */
+export function upgrade(a: Analysis): Analysis {
+  for (const p of a.plies) if (p.cls === 'good' && p.loss <= 2) p.cls = 'excellent';
+  return a;
+}
 const hm0 = heavyMaterial;
 const lossAcc = (l: number) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * l) - 3.1669));
+
+/** Precisione di un giocatore. Le mosse in `fixed` contano come perfette: serve per dire quanto vale un errore corretto. */
+export function accOf(plies: Ply[], first: Color, c: Color, fixed?: Set<number>, phase?: Phase): number {
+  const xs = plies.flatMap((x, i) => ((i % 2 === 0) === (first === c) && (!phase || x.phase === phase) ? [fixed?.has(i + 1) ? 100 : x.acc] : []));
+  if (!xs.length) return 0;
+  const mean = xs.reduce((a, b) => a + b, 0) / xs.length, harm = xs.length / xs.reduce((a, b) => a + 1 / Math.max(8, b), 0);
+  return Math.round((mean + harm) * 5) / 10;
+}
 
 export type Quality = 'fast' | 'normal' | 'deep';
 const NODES: Record<Quality, [number, number]> = { fast: [25000, 90000], normal: [70000, 260000], deep: [300000, 1500000] };
@@ -250,7 +263,7 @@ export async function analyze(game: Pick<Game, 'id' | 'pgn'>, eng: Analyst, o: A
       const prev = plies[i - 1];
       const ownMate = (e: Eval) => e.mate !== undefined && e.cp > 0 === (c === 'w');
       const tags: Tag[] = [];
-      let cls: Cls = pos[i].legal === 1 ? 'forced' : isBest || loss < 0.6 ? 'best' : loss <= 5 ? 'good' : loss <= 10 ? 'inaccuracy' : loss <= 20 ? 'mistake' : 'blunder';
+      let cls: Cls = pos[i].legal === 1 ? 'forced' : isBest || loss < 0.6 ? 'best' : loss <= 2 ? 'excellent' : loss <= 5 ? 'good' : loss <= 10 ? 'inaccuracy' : loss <= 20 ? 'mistake' : 'blunder';
       const lostMate = !isBest && ownMate(evB) && Math.abs(evB.mate!) <= 3 && !ownMate(ev);
       if (cls !== 'forced') {
         if (i + 1 <= last && loss < 8 && !m.captured?.match(/[nbrq]/)) cls = 'book';
@@ -275,7 +288,7 @@ export async function analyze(game: Pick<Game, 'id' | 'pgn'>, eng: Analyst, o: A
         if (best) {
           const g = meritOf(A, best.pv[0], best.ev, c);
           if (lostMate) tags.unshift('miss-mate');
-          else if (g.t === 'free' && g.gain >= 2) tags[g.gain >= 3 && !tags.includes('mate') ? 'unshift' : 'push']('miss-free');
+          else if (g.t === 'free' && g.gain >= 2 && best.pv[0].slice(2, 4) !== m.to) tags[g.gain >= 3 && !tags.includes('mate') ? 'unshift' : 'push']('miss-free');
           else if (g.t === 'fork') tags.push('miss-fork');
         }
       }
@@ -287,15 +300,9 @@ export async function analyze(game: Pick<Game, 'id' | 'pgn'>, eng: Analyst, o: A
         clock: own, spent: own !== undefined && prevOwn !== undefined ? Math.max(0, prevOwn - own + (tc?.[2] ? +tc[2] : 0)) : undefined,
       });
     });
-    const acc = (c: Color) => {
-      const xs = plies.filter((_, i) => p.moves[i].color === c).map((x) => x.acc);
-      if (!xs.length) return 0;
-      const mean = xs.reduce((a, b) => a + b, 0) / xs.length, harm = xs.length / xs.reduce((a, b) => a + 1 / Math.max(8, b), 0);
-      return Math.round((mean + harm) * 5) / 10;
-    };
     return {
       id: game.id, v: VERSION, at: Date.now(), start: p.start, first: { ev: evOf(0), win: winPct(evOf(0)), lines: res[0]?.lines ?? [] },
-      plies, acc: { w: acc('w'), b: acc('b') }, opening, book: last,
+      plies, acc: { w: accOf(plies, p.moves[0].color as Color, 'w'), b: accOf(plies, p.moves[0].color as Color, 'b') }, opening, book: last,
     };
   };
   o.onDraft?.(build());

@@ -8,8 +8,10 @@ import { badHabits, spots } from '../src/core/home';
 import { analyze, causeOf, gameFromPgn, humanMove, parsePgn, splitPgns, type Game } from '../src/core/game';
 import { openingAt } from '../src/core/openings';
 import { answer, readMove } from '../src/core/chat';
-import { plan, spoken } from '../src/core/tutor';
-import { itSan, sayMove } from '../src/core/words';
+import { quiz, spoken } from '../src/core/tutor';
+import { headline, itSan, note, quiet, sayMove, walk } from '../src/core/words';
+import { inWords } from '../src/core/names';
+import { ideas, mateThreat, passed } from '../src/core/why';
 
 const after = (moves: string) => {
   const c = new Chess();
@@ -131,7 +133,6 @@ describe('istruttore a voce', () => {
   });
   it('durante una domanda non rivela la soluzione', async () => expect((await answer('cosa dovrei fare?', ctx(new Chess().fen(), 'INDIZIO')))?.text).toContain('INDIZIO'));
   it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
-  it('non inventa momenti in una partita pulita', async () => expect(plan(await analyze({ id: 'x', pgn: '1. Nf3 1-0' }, eng), 'w', (_, x) => x[0]).filter((b) => b.kind === 'ask')).toEqual([]));
 });
 
 describe('compagnia', () => {
@@ -156,3 +157,58 @@ describe('compagnia', () => {
     expect(v[4][0]).toBe('pepe');
   });
 });
+
+describe('a cosa serve una mossa', () => {
+  const start = new Chess().fen(), kinds = (f: string, u: string, me: 'w' | 'b' = 'w') => ideas(f, u, me).map((x) => x.k);
+  it('sviluppo, centro, arrocco', () => {
+    expect(ideas(start, 'g1f3', 'w')[0].text).toBe('Sviluppi il cavallo verso il centro: da qui controlla d4 ed e5.');
+    expect(ideas(start, 'e2e4', 'b')[0].text).toMatch(/^Occupa il centro con un pedone\. Libera la strada/);
+    expect(kinds(after('e4 e5 Nf3 Nc6 Bc4 Bc5'), 'e1g1')).toEqual(['castle']);
+    expect(ideas(after('e4 e5 Nf3 Nc6'), 'f1c4', 'w')[0].text).toContain('la casa più debole');
+  });
+  it('minaccia di matto, doppio attacco, pezzo gratis', () => {
+    expect(mateThreat(after('e4 e5 Bc4 Nc6 Qh5'))).toBe('h5f7');
+    expect(kinds(after('e4 e5 Bc4 Nc6'), 'd1h5')[0]).toBe('mate-threat');
+    expect(kinds('4k3/8/8/3p4/8/8/8/R3K3 w - - 0 30', 'a1a5')).not.toContain('fork');
+    expect(ideas('4k3/8/8/3n4/8/8/8/3RK3 w - - 0 30', 'd1d5', 'w')[0].text).toBe('Prendi il suo cavallo gratis: nessuno può riprendere.');
+  });
+  it('una difesa apparente durante uno scacco non è una difesa', () => {
+    // la torre in a8 è attaccata; lo scacco non la difende
+    expect(ideas('r3k3/8/8/8/8/8/4q3/R5K1 b - - 0 30', 'e2e1', 'b').map((x) => x.k)).not.toContain('covers');
+  });
+  it('pedone passato', () => {
+    expect(passed(parseBoard('4k3/8/8/3P4/8/8/8/4K3 w - - 0 1'), sqIdx('d5'))).toBe(true);
+    expect(passed(parseBoard('4k3/2p5/8/3P4/8/8/8/4K3 w - - 0 1'), sqIdx('d5'))).toBe(false);
+  });
+  it('le mosse a parole', () => {
+    expect(inWords(start, 'g1f3')).toBe('Cavallo in f3');
+    expect(inWords(after('e4 d5'), 'e4d5')).toBe('Pedone e4 prende in d5');
+    expect(inWords(after('e4 e5 Nf3 Nc6 Bc4 Bc5'), 'e1g1')).toBe('Arrocco corto');
+    expect(inWords('4k3/8/8/8/8/4K3/8/R6R w - - 0 1', 'a1d1')).toBe('Torre a1 in d1');
+  });
+  it('una sequenza finisce quando finiscono le prese, e fa il conto', () => {
+    const f = after('e4 d5 exd5 Qxd5 Nc3 Qxg2');
+    expect(quiet(f, ['f1g2', 'c8h3', 'g2h3', 'a7a6'], 1)).toEqual(['f1g2']);
+    const w = walk({ label: '', start: f, ucis: ['f1g2'], tone: 'good' }, 'w');
+    expect(w.steps[0].text).toContain('prende la sua donna in g2');
+    expect(w.end).toBe('Conto finale: guadagni 9 punti.');
+  });
+});
+
+describe('ogni mossa ha la sua spiegazione', () => {
+  const pick = (_: string, xs: string[]) => xs[0];
+  it('mosse buone, errori e domanda per riprovare', async () => {
+    const eng = { go: async (fen: string) => ({ fen, depth: 1, lines: [{ pv: [fen.includes('ppp1ppp/8/4p2Q') ? 'b8c6' : 'a2a3'], ev: { cp: fen.includes('6p1/4p2Q') ? 500 : 0 } }] }) };
+    const a = await analyze({ id: 'x', pgn: '1. e3 e5 2. Qh5 g6 3. Qxe5+ Be7 4. Qxh8 1-0' }, eng);
+    for (let i = 1; i <= a.plies.length; i++) {
+      const n = note(a, i, 'b');
+      expect(n.text.length).toBeGreaterThan(0);
+      expect(n.text.join(' ')).not.toMatch(/undefined|null|NaN| {2}/);
+      expect(headline(a, i)).toMatch(/ (è|va) /);
+    }
+    const q = quiz(a, 4, 'b', pick);
+    expect(q.question).toMatch(/\?/);
+    expect(q.hint.text.length).toBeGreaterThan(10);
+  });
+});
+

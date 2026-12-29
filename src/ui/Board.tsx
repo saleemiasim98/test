@@ -29,17 +29,17 @@ const dist = (a: number, b: number) => Math.hypot((a >> 3) - (b >> 3), (a & 7) -
 
 export type BoardProps = {
   fen: string; view: Color; last?: string | null; shapes?: Shape[]; marks?: Record<number, string>; heat?: number[] | null;
-  badge?: { sq: number; mark: string; cls: string } | null; canMove?: Color | 'both' | null; onMove?: (uci: string) => void; onTap?: (sq: number) => void; small?: boolean; label?: string;
+  badge?: { sq: number; mark: string; cls: string } | null; canMove?: Color | 'both' | null; onMove?: (uci: string) => void; onTap?: (sq: number) => void; small?: boolean; label?: string; tint?: string | null;
 };
 
-export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, canMove, onMove, onTap, small, label }: BoardProps) {
+export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, canMove, onMove, onTap, small, label, tint }: BoardProps) {
   const men = useRef<Man[]>([]), key = useRef('');
   const b = useMemo(() => parseBoard(fen), [fen]);
   if (key.current !== fen) (men.current = follow(men.current, b)), (key.current = fen);
   const [sel, setSel] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ sq: number; x: number; y: number } | null>(null);
   const [promo, setPromo] = useState<{ from: number; to: number } | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), [ink, setInk] = useState<{ fen: string; xs: Shape[] }>({ fen: '', xs: [] }), pen = useRef(-1), own = ink.fen === fen ? ink.xs : [];
   const turn = fen.split(' ')[1] as Color;
   const mine = (sq: number) => !!onMove && !!b[sq] && colorOf(b[sq]) === turn && (canMove === 'both' || canMove === turn);
   const targets = useMemo(() => {
@@ -67,6 +67,8 @@ export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, c
     const sq = at(e);
     if (sq < 0) return;
     if (onTap) return onTap(sq);
+    if (e.button === 2) return void (pen.current = sq);
+    if (own.length) setInk({ fen: '', xs: [] });
     if (!onMove || e.button) return;
     if (sel !== null && targets.has(sq)) return play(sel, sq);
     if (!mine(sq)) return setSel(null);
@@ -76,6 +78,12 @@ export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, c
   };
   const move = (e: PointerEvent) => drag && setDrag({ ...drag, x: e.clientX, y: e.clientY });
   const up = (e: PointerEvent) => {
+    if (e.button === 2 && pen.current >= 0) {
+      const a = pen.current, z = at(e), n: Shape = a === z ? { sq: a, kind: 'info' } : { from: a, to: z, kind: 'info' }, k = JSON.stringify(n);
+      pen.current = -1;
+      if (z >= 0) setInk({ fen, xs: own.some((s) => JSON.stringify(s) === k) ? own.filter((s) => JSON.stringify(s) !== k) : [...own, n] });
+      return;
+    }
     if (!drag) return;
     const sq = at(e), from = drag.sq;
     setDrag(null);
@@ -85,8 +93,8 @@ export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, c
   const lf = last ? sqIdx(last.slice(0, 2)) : -1, lt = last ? sqIdx(last.slice(2, 4)) : -1;
   const pct = (n: number) => n * 12.5 + '%';
   return (
-    <div class={'board' + (small ? ' small' : '') + (onMove || onTap ? ' live' : '')} ref={root} role="img" aria-label={label ?? 'Scacchiera'}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
+    <div class={'board' + (small ? ' small' : '') + (onMove || onTap ? ' live' : '') + (tint ? ' tint c-' + tint : '')} ref={root} role="img" aria-label={label ?? 'Scacchiera'}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onContextMenu={(e) => !small && e.preventDefault()}>
       {Array.from({ length: 64 }, (_, i) => {
         const [x, y] = xy(i), dark = ((i >> 3) + (i & 7)) % 2 === 1, h = heat?.[i] ?? 0;
         return (
@@ -103,7 +111,7 @@ export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, c
         const st = d ? { transform: `translate(${((drag!.x - box.left) / box.width) * 800 - 50}%, ${((drag!.y - box.top) / box.height) * 800 - 50}%)`, transition: 'none', zIndex: 5 } : { transform: `translate(${x * 100}%, ${y * 100}%)` };
         return <div key={m.id} class="man" style={{ ...st, backgroundImage: `url("${pieceUrl(m.p)}")` }} />;
       })}
-      <Shapes shapes={shapes} xy={xy} />
+      <Shapes shapes={[...shapes, ...own]} xy={xy} />
       {badge && (
         <b class={'stamp c-' + badge.cls} style={{ left: pct(xy(badge.sq)[0] + 1), top: pct(xy(badge.sq)[1]), translate: `${xy(badge.sq)[0] === 7 ? '-104%' : '-72%'} ${xy(badge.sq)[1] === 0 ? '4%' : '-28%'}` }}>{badge.mark}</b>
       )}

@@ -134,7 +134,7 @@ export function ChatBar({ chat, tips = ['Cosa minaccia?', 'Chi sta vincendo?', '
   };
   return (
     <div class="chatbar">
-      {!t && !chat.busy && <div class="tips">{tips.map((x) => <button key={x} onClick={() => send(x)}>{x}</button>)}</div>}
+      {!t && !chat.busy && tips.length > 0 && <div class="tips">{tips.map((x) => <button key={x} onClick={() => send(x)}>{x}</button>)}</div>}
       <div><input value={t} aria-label="Chiedi all'istruttore" placeholder={live ? 'Ti ascolto…' : 'Chiedimi qualcosa'} onInput={(e) => setT(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && send()} />
         {(d || Rec) && <button class={'btn' + (live ? ' main' : '')} aria-label={live ? 'Smetti di ascoltare' : 'Parla'} aria-pressed={live} onClick={mic}><Icon n="mic" /></button>}
         <button class="btn main" disabled={chat.busy || !t.trim()} onClick={() => send()}>{chat.busy ? 'Penso…' : 'Invia'}</button></div>

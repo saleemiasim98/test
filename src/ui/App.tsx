@@ -6,14 +6,13 @@ import { Coach } from './Coach';
 import { Games } from './Games';
 import { Home } from './Home';
 import { PlayPage } from './Play';
-import { Lesson } from './Lesson';
 import { Review } from './Review';
 import { Train } from './Train';
 
 const TABS = [['', 'Oggi'], ['partite', 'Partite'], ['allenamento', 'Allenamento'], ['istruttore', 'Istruttore']];
 export function App() {
   const r = route.value, top = r.split('/')[0], rest = r.slice(top.length + 1), tab = ['partita', 'gioca', 'lezione'].includes(top) ? 'partite' : top;
-  const page = !ready.value ? null : top === 'partita' ? <Review id={rest} /> : top === 'lezione' ? <Lesson id={rest} /> : top === 'gioca' ? <PlayPage key={rest} path={rest} /> : top === 'partite' ? <Games /> : top === 'allenamento' ? <Train key={r} /> : top === 'istruttore' ? <Coach /> : top === 'info' ? <Info /> : <Home />;
+  const page = !ready.value ? null : top === 'partita' || top === 'lezione' ? <Review id={rest} /> : top === 'gioca' ? <PlayPage key={rest} path={rest} /> : top === 'partite' ? <Games /> : top === 'allenamento' ? <Train key={r} /> : top === 'istruttore' ? <Coach /> : top === 'info' ? <Info /> : <Home />;
   return (
     <>
       <header class="top">
@@ -40,7 +39,7 @@ function Info() {
       <h2>Suono delle mosse</h2>
       <div class="row"><button class="btn" onClick={() => (sound.value = sound.value === 'on' ? 'off' : 'on')}>{sound.value === 'on' ? 'Spegni il suono' : 'Accendi il suono'}</button></div>
       <h2>Tastiera, durante la revisione</h2>
-      <p>Frecce sinistra e destra per le mosse, freccia giù per il prossimo momento chiave, barra spaziatrice per il film, <kbd>L</kbd> per la lente, <kbd>F</kbd> per girare la scacchiera.</p>
+      <p>Frecce sinistra e destra per le mosse, freccia giù o Invio per il prossimo momento chiave, barra spaziatrice per far andare la partita da sola, <kbd>F</kbd> per girare la scacchiera. Col tasto destro disegni frecce e cerchi.</p>
       {!inClaude && mine.value.length > 0 && <><h2>Parlare con Claude</h2>
         <p>Nella versione dentro Claude l'istruttore risponde a qualsiasi domanda. Lì chess.com non è raggiungibile: copia le partite da qui e incollale di là, tutte insieme.</p>
         <div class="row"><button class="btn" onClick={() => navigator.clipboard.writeText(bundle()).then(() => say(`${Math.min(60, mine.value.length)} partite copiate: incollale nella versione dentro Claude`), () => say('Il browser non permette di copiare', true))}>Copia le ultime {Math.min(60, mine.value.length)} partite</button></div></>}

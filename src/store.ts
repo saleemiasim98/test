@@ -3,7 +3,7 @@ import * as db from './core/db';
 import type { Choice } from './core/cast';
 import { inClaude } from './platform';
 import { download, readShare } from './core/chesscom';
-import { analyze, gameFromPgn, splitPgns, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
+import { analyze, gameFromPgn, splitPgns, upgrade, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
 import { getPool } from './core/engine';
 import { badHabits, type Verdict } from './core/home';
 import { drills, mood, profile, habits, type Item } from './core/coach';
@@ -27,6 +27,14 @@ export const sound = saved<'on' | 'off'>('sound', 'on');
 export const voice = saved<'on' | 'off'>('voice', 'on');
 export const cast = saved<Choice>('cast', 'tutti');
 export const rate = saved<string>('rate', '1.05');
+/** Revisione: quando parla, se ti fa provare prima di dirti l'errore, di chi mostra i momenti chiave, se il motore risponde da solo nelle prove. */
+export const talk = saved<'all' | 'key'>('talk', 'all');
+export const askFirst = saved<'on' | 'off'>('askFirst', 'off');
+export const keysFor = saved<'both' | 'me'>('keysFor', 'both');
+export const reply = saved<'on' | 'off'>('reply', 'off');
+export const arrows = saved<'on' | 'off'>('arrows', 'on');
+export const wood = saved<'viola' | 'bosco' | 'legno' | 'mare' | 'grafite'>('wood', 'viola');
+effect(() => { document.documentElement.dataset.board = wood.value; });
 export const goal = saved<string>('goal', '1000');
 effect(() => {
   document.documentElement.dataset.theme = theme.value === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme.value;
@@ -79,7 +87,7 @@ export const dueNow = computed(() => {
 export async function boot() {
   const [g, a, c, e] = await Promise.all([db.all('games'), db.all('analyses'), db.all('cards'), db.all('eye')]);
   games.value = new Map(g.map((x) => [x.id, x]));
-  analyses.value = new Map(a.filter((x) => x.v === VERSION).map((x) => [x.id, x]));
+  analyses.value = new Map(a.filter((x) => x.v === VERSION).map((x) => [x.id, upgrade(x)]));
   cards.value = new Map(c.map((x) => [x.id, x]));
   eyeRuns.value = e;
   ready.value = true;
