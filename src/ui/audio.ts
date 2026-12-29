@@ -1,9 +1,8 @@
 import { signal } from '@preact/signals';
-import { breaths, CAST, delivery, line, whoFor, type Line, type Scene, type Who } from '../core/cast';
+import { breaths, CAST, type Line, type Who } from '../core/cast';
 import { spoken } from '../core/tutor';
 import { tts } from '../platform';
-import { bases, cast, moods, phrase, picks, rate, sound, voice } from '../store';
-import { forget, neural, RATE, render, warm } from '../voice/neural';
+import { cast, rate, sound, voice } from '../store';
 import * as z from '../voice/zonos';
 let ctx: AudioContext | null = null;
 /** Un tocco di legno, sintetizzato: niente file audio da scaricare. */
@@ -35,31 +34,25 @@ export const knockSan = (san: string) => knock(/[+#]/.test(san) ? 'check' : san.
 /** Chi sta parlando adesso: gli avatar muovono la bocca guardando qui. */
 export const talking = signal<Who | null>(null);
 
-// ---- voci naturali del browser. Edge ne ha di ottime, gratis, senza scaricare niente. Quelle normali di Windows e Chrome suonano da robot: mai usate.
-export type Natural = { id: string; name: string; it: boolean };
+// ---- voci naturali del browser: Edge ne ha di italiane, gratis. Quelle normali di Windows e Chrome suonano da robot: mai usate.
 let voices: SpeechSynthesisVoice[] = [];
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-export const natural = signal<Natural[]>([]);
-const short = (n: string) => n.replace(/^Microsoft /, '').replace(/ Online.*| - .*| \(.*/g, '').replace(/Multilingual$/, '');
+export const natural = signal(false);
 const load = () => {
-  const all = (synth?.getVoices() ?? []).filter((v) => /natural|neural|premium|enhanced/i.test(v.name) && !/undefined/.test(v.name)), it = all.filter((v) => /^it/i.test(v.lang));
-  // le voci multilingue parlano italiano con un filo d'accento: in fondo alla lista, per chi le vuole
-  voices = it.length ? [...it, ...all.filter((v) => !/^it/i.test(v.lang) && /multilingual/i.test(v.name))] : [];
-  natural.value = voices.map((v) => ({ id: v.name, name: short(v.name), it: /^it/i.test(v.lang) }));
+  voices = (synth?.getVoices() ?? []).filter((v) => /natural|neural|premium|enhanced/i.test(v.name) && /^it/i.test(v.lang));
+  natural.value = voices.length > 0;
 };
 load();
 synth?.addEventListener?.('voiceschanged', load);
-export function browserVoice(who: Who): SpeechSynthesisVoice | undefined {
-  return voices.find((v) => v.name === picks.value[who]) ?? CAST[who].natural.map((n) => voices.find((v) => v.name.includes(n))).find(Boolean) ?? voices[0];
-}
+const browserVoice = (who: Who) => voices.find((v) => v.name.includes(CAST[who].natural)) ?? voices[0];
 
-/** Da dove esce la voce in questo momento: quelle scaricate per la scheda video, poi le naturali del browser. */
-export const source = (): 'zonos' | 'claude' | 'neural' | 'browser' | null => (z.zonos.value.s === 'ready' ? 'zonos' : natural.value.length ? 'browser' : tts.value ? 'claude' : neural.value.s === 'ready' ? 'neural' : null);
+/** Da dove esce la voce in questo momento: quelle scaricate, poi le naturali del browser. */
+export const source = (): 'zonos' | 'claude' | 'browser' | null => (z.zonos.value.s === 'ready' ? 'zonos' : natural.value ? 'browser' : tts.value ? 'claude' : null);
 export const canTalk = () => source() !== null;
-const how = (): z.How => ({ rate: +rate.value, mood: (w) => moods.value[w], base: (w) => bases.value[w] });
 
 let playing: AudioBufferSourceNode | null = null;
 export const hush = () => {
+  turn?.abort();
   synth?.cancel();
   tts.value?.stop();
   try { playing?.stop(); } catch { /* già finita */ }
@@ -72,12 +65,12 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => {
   const t = setTimeout(ok, ms);
   signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
 });
-/** Suona una frase e muove la bocca dell'avatar col volume vero. */
+/** Suona un pezzo e fa respirare il bordo del ritratto col volume vero. */
 function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> {
   return new Promise((ok) => {
     unlock();
     if (!ctx || signal.aborted) return ok();
-    const b = ctx.createBuffer(1, w.length, RATE), s = ctx.createBufferSource(), an = ctx.createAnalyser(), buf = new Float32Array(512);
+    const b = ctx.createBuffer(1, w.length, z.RATE), s = ctx.createBufferSource(), an = ctx.createAnalyser(), buf = new Float32Array(512);
     b.copyToChannel(w, 0);
     s.buffer = b;
     an.fftSize = 512;
@@ -89,7 +82,7 @@ function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> 
       let e = 0;
       for (const v of buf) e += v * v;
       y = y * 0.5 + Math.min(1, Math.sqrt(e / buf.length) * 7) * 0.5;
-      document.querySelectorAll<HTMLElement>('.av.on').forEach((x) => x.style.setProperty('--mouth', y.toFixed(2)));
+      document.querySelectorAll<HTMLElement>('.av.on').forEach((x) => x.style.setProperty('--loud', y.toFixed(2)));
       requestAnimationFrame(lips);
     };
     const end = () => {
@@ -101,7 +94,7 @@ function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> 
       ok();
     };
     const cut = () => { try { s.stop(); } catch { /* già finita */ } end(); };
-    const limit = setTimeout(end, (w.length / RATE) * 1000 + 1500); // se l'audio è bloccato non si resta appesi
+    const limit = setTimeout(end, (w.length / z.RATE) * 1000 + 1500); // se l'audio è bloccato non si resta appesi
     signal.addEventListener('abort', cut, { once: true });
     s.onended = end;
     playing = s;
@@ -111,30 +104,41 @@ function play(w: Float32Array<ArrayBuffer>, signal: AbortSignal): Promise<void> 
 }
 const read = (text: string, signal: AbortSignal) => wait(700 + text.length * 42, signal);
 
-/** Dice una battuta con la voce del personaggio. Senza voce aspetta il tempo di leggerla. */
-export async function utter(l: Line, signal: AbortSignal): Promise<void> {
+const PAUSE = 160;
+let turn: AbortController | null = null, last: Promise<void> = Promise.resolve();
+/** Dice una battuta. Parla una voce alla volta: chi arriva fa tacere chi c'era, e aspetta che abbia finito davvero. */
+export function utter(l: Line, signal: AbortSignal): Promise<void> {
+  turn?.abort();
+  const c = (turn = new AbortController()), before = last, stop = () => c.abort();
+  if (signal.aborted) c.abort();
+  signal.addEventListener('abort', stop, { once: true });
+  return (last = before.then(() => talk(l, c.signal)).catch(() => {}).finally(() => signal.removeEventListener('abort', stop)));
+}
+async function talk(l: Line, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return;
-  const from = voice.value === 'on' ? source() : null, d = delivery(l.by, l.scene, +rate.value);
+  const off = new Promise<null>((ok) => signal.addEventListener('abort', () => ok(null), { once: true }));
+  // se le voci si stanno svegliando si aspetta: cominciare con un'altra e poi cambiare confonde
+  for (let i = 0; i < 100 && voice.value === 'on' && z.zonos.value.s === 'wake' && !signal.aborted; i++) await wait(200, signal);
+  if (signal.aborted) return;
+  const from = voice.value === 'on' ? source() : null, pace = (+rate.value || 1.05) / 1.05;
   if (!from) return read(l.text, signal);
   try {
     if (from === 'claude') {
       const t = tts.value!, stop = () => t.stop();
       signal.addEventListener('abort', stop, { once: true });
       talking.value = l.by;
-      try { await t.speak(spoken(l.text).slice(0, 1990), { rate: Math.max(0.9, Math.min(1.3, d.speed)), voice: CAST[l.by].tone }); } catch { if (!signal.aborted) await read(l.text, signal); } finally { signal.removeEventListener('abort', stop); }
-    } else if (from === 'neural' || from === 'zonos') {
-      const drop = from === 'zonos' ? z.forget : forget;
-      signal.addEventListener('abort', drop, { once: true });
-      const off = new Promise<null>((ok) => signal.addEventListener('abort', () => ok(null), { once: true }));
-      for (const p of from === 'zonos' ? z.render(l, how()) : render(l, +rate.value)) {
+      try { await Promise.race([t.speak(spoken(l.text).slice(0, 1990), { rate: Math.max(0.9, Math.min(1.3, pace)), voice: CAST[l.by].tone }), off]); } catch { if (!signal.aborted) await read(l.text, signal); } finally { signal.removeEventListener('abort', stop); }
+    } else if (from === 'zonos') {
+      signal.addEventListener('abort', z.forget, { once: true });
+      for (const p of z.render(l, +rate.value)) {
         const w = await Promise.race([p, off]);
         if (signal.aborted) break;
         if (!w) { await wait(900, signal); continue; }
         talking.value = l.by;
         await play(w, signal);
-        await wait(d.gap, signal);
+        await wait(PAUSE, signal);
       }
-      signal.removeEventListener('abort', drop);
+      signal.removeEventListener('abort', z.forget);
     } else {
       const v = browserVoice(l.by)!;
       talking.value = l.by;
@@ -151,23 +155,18 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
           signal.addEventListener('abort', stop, { once: true });
           u.voice = v;
           u.lang = v.lang;
-          u.rate = d.speed;
+          u.rate = pace;
           u.onend = u.onerror = done;
           synth!.speak(u);
         });
-        await wait(d.gap, signal);
+        await wait(PAUSE, signal);
       }
     }
   } finally {
-    if (talking.value === l.by) talking.value = null;
+    talking.value = null;
   }
 }
-/** Assegna la battuta al personaggio giusto e, a volte, gli fa aggiungere una frase sua. */
-export const stage = (scene: Scene, text: string): Line => line(cast.value, scene, text, phrase);
-/** Come sopra ma senza aggiunte: per i testi che devono restare quelli. */
-export const speak = (text: string, signal: AbortSignal, scene: Scene = 'chat') => utter({ by: whoFor(cast.value, scene), scene, text }, signal);
-export const prepare = (ls: Line[]) => {
-  if (voice.value !== 'on') return;
-  if (source() === 'zonos') z.warm(ls, how());
-  if (source() === 'neural') warm(ls, +rate.value);
-};
+/** Un testo, detto da chi l'utente ha scelto. */
+export const say = (text: string): Line => ({ by: cast.value, text });
+export const speak = (text: string, signal: AbortSignal) => utter(say(text), signal);
+export const prepare = (ls: Line[]) => { if (voice.value === 'on' && source() === 'zonos') z.warm(ls, +rate.value); };

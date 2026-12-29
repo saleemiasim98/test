@@ -178,6 +178,8 @@ export function Settings({ close }: { close: () => void }) {
   return (
     <div class="sheet" role="dialog" aria-label="Impostazioni della revisione" tabIndex={-1} ref={box} onKeyDown={(e) => e.key === 'Escape' && close()}>
       <header><h2>Impostazioni della revisione</h2><button class="round" aria-label="Chiudi" onClick={close}><Icon n="x" /></button></header>
+      <CastPicker />
+      <Voices />
       <Pick label="Voce" v={voice.value} set={(x) => ((voice.value = x), hush())} opts={YN} />
       <Pick label="Commenta" v={talk.value} set={(x) => (talk.value = x)} opts={[['all', 'Ogni mossa'], ['key', 'Solo dove conta']]} />
       <Pick label="Sui miei errori" hint="«Prova prima» ti fa cercare la mossa giusta senza dirti niente." v={askFirst.value} set={(x) => (askFirst.value = x)} opts={[['off', 'Spiega'], ['on', 'Prova prima']]} />
@@ -186,9 +188,6 @@ export function Settings({ close }: { close: () => void }) {
       <Pick label="Suono dei pezzi" v={sound.value} set={(x) => (sound.value = x)} opts={YN} />
       <Looks />
       <label class="opt"><span>Velocità della voce</span><input type="range" min="0.8" max="1.4" step="0.05" value={rate.value} onInput={(e) => (rate.value = e.currentTarget.value)} /></label>
-      <h3>Il tuo istruttore</h3>
-      <Voices />
-      <CastPicker />
     </div>
   );
 }

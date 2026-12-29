@@ -1,7 +1,6 @@
 // La revisione: un solo posto dove guardare. L'istruttore in cima commenta ogni mossa, i pezzi sono sempre liberi.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { control, hanging, openedLines, other, parseBoard, sqIdx, type Color } from '../core/board';
-import type { Line, Scene } from '../core/cast';
 import { CAST } from '../core/cast';
 import { foeName, mood } from '../core/coach';
 import { getLive } from '../core/engine';
@@ -11,7 +10,7 @@ import { bag, habitLine, intro, quiz, react, type Ctx, type Quiz } from '../core
 import { annotated, CLS, evText, HABIT, headline, keyMoments, note, story, walk, type Demo, type Shape } from '../core/words';
 import { inClaude } from '../platform';
 import { analyses, arrows, askFirst, assign, cast, ensure, failed, games, go, grade, hold, homework, items, job, keysFor, mine, phrase, profileNow, ready, reply, say as toast, talk, voice } from '../store';
-import { canTalk, hush, knock, knockSan, prepare, source, stage as cue, unlock, utter } from './audio';
+import { canTalk, hush, knock, knockSan, prepare, say as voiced, source, unlock, utter } from './audio';
 import { Board } from './Board';
 import { Avatar, rouse, Voices } from './Cast';
 import { ChatBar, Handoff, useChat } from './Chat';
@@ -26,7 +25,7 @@ const LENS: [Lens, string, string][] = [
   ['lines', 'Linee aperte', 'Le linee aperte dall’ultima mossa: quello che di solito sfugge.'],
   ['control', 'Controllo', 'Verde dove comandi tu, rosso dove comanda lui.'],
 ];
-type Say = { id: string; cls: Cls | null; head: string; text: string[]; scene: Scene; key: boolean; shapes: Shape[]; habit?: string; loud?: boolean };
+type Say = { id: string; cls: Cls | null; head: string; text: string[]; key: boolean; shapes: Shape[]; habit?: string; loud?: boolean };
 type Try = { ply: number; q: Quiz; tries: number; tips: number; msg: { text: string; shapes: Shape[]; ok: boolean; a: Analysis } | null; busy: boolean };
 
 export function Review({ id }: { id: string }) {
@@ -58,7 +57,7 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
   const [demo, setDemo] = useState<{ d: Demo; at: number; auto: boolean } | null>(null), [drill, setDrill] = useState<Try | null>(null);
   const [busy, setBusy] = useState(false), [sheet, setSheet] = useState(false), [spot, setSpot] = useState<Shape[]>([]), [lens, setLens] = useState<Lens>('off');
   const [moving, setMoving] = useState(false), [playing, setPlaying] = useState(false), [asked, setAsked] = useState(false);
-  const fixed = useRef(mended.get(g.id) ?? new Set<number>()), trip = useRef<AbortController | null>(null), awake = useRef(false), memo = useRef(new Map<string, Line>());
+  const fixed = useRef(mended.get(g.id) ?? new Set<number>()), trip = useRef<AbortController | null>(null), awake = useRef(false);
   mended.set(g.id, fixed.current);
   const keep = (vs: Var[]) => (trials.set(g.id, vs), setVars(vs));
 
@@ -96,45 +95,37 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
       const pl = planFor(a.opening.family, me);
       if (pl) text.push(pl);
     }
-    return { id: `m${ply}`, cls: p.cls, head: headline(a, ply), text, key: keys.includes(ply), shapes: x.shapes, habit: h, loud,
-      scene: p.san.endsWith('#') ? (own ? 'win' : 'why') : own && ['brilliant', 'great'].includes(p.cls) ? 'praise' : h.includes('abitudine') && loud ? 'habit' : 'why' };
+    return { id: `m${ply}`, cls: p.cls, head: headline(a, ply), text, key: keys.includes(ply), shapes: x.shapes, habit: h, loud };
   };
-  /** Ottone interviene una volta sola per ogni abitudine, sennò diventa una predica. */
+  /** Su ogni abitudine ci si sofferma una volta sola, sennò diventa una predica. */
   const firstOf = (ply: number) => { const t = a.plies[ply - 1].tags[0]; return a.plies.findIndex((p, i) => moverOf(a, i) === me && isSerious(p.cls) && p.tags[0] === t) === ply - 1; };
   const wrong = a.plies.flatMap((p, i) => (moverOf(a, i) === me && isSerious(p.cls) && linesAt(a, i)[0] ? [i + 1] : []));
   const close = part === 'end' ? bag(a, g, me, [...fixed.current].filter((x) => wrong.includes(x)).length, wrong.length, ctx) : null;
   const say = ((): Say => {
     if (path && demo) {
       const s = demo.at ? path.steps[demo.at - 1] : null, end = demo.at === path.steps.length;
-      return { id: `d${demo.d.label}${demo.d.start}${demo.at}`, cls: null, head: demo.d.label.replace(/^Mostra /, '').replace(/^./, (c) => c.toUpperCase()), key: true, scene: 'line', shapes: s?.shapes ?? [],
+      return { id: `d${demo.d.label}${demo.d.start}${demo.at}`, cls: null, head: demo.d.label.replace(/^Mostra /, '').replace(/^./, (c) => c.toUpperCase()), key: true, shapes: s?.shapes ?? [],
         text: [s ? s.text : 'Guarda la scacchiera.', ...(end && path.end ? [path.end] : [])] };
     }
     if (drill) {
       const { q, msg, tips } = drill, hint = tips === 1 ? q.hint : tips > 1 ? q.piece : null;
-      return { id: `q${drill.ply}-${drill.tries}-${tips}-${msg ? 1 : 0}`, cls: null, key: true, head: msg ? (msg.ok ? 'Trovata!' : 'Non ancora') : `Mossa ${moveNo(a, drill.ply - 1)}: tocca a te`, text: [msg ? msg.text : hint ? hint.text : q.question],
-        scene: msg ? (msg.ok ? (drill.tries === 1 && !tips ? 'wow' : 'yes') : drill.tries > 1 ? 'stuck' : 'no') : hint ? 'hint' : 'stop', shapes: msg ? msg.shapes : hint?.shapes ?? [] };
+      return { id: `q${drill.ply}-${drill.tries}-${tips}-${msg ? 1 : 0}`, cls: null, key: true, head: msg ? (msg.ok ? 'Trovata!' : 'Non ancora') : `Mossa ${moveNo(a, drill.ply - 1)}: tocca a te`, text: [msg ? msg.text : hint ? hint.text : q.question], shapes: msg ? msg.shapes : hint?.shapes ?? [] };
     }
     if (node && vr && nt) {
       const mv = moverOf(a, vr.at) === me, d = cur.k === 0 && vr.at < n ? forSide(node.plies[0].win, moverOf(a, vr.at)) - forSide(winAt(a, vr.at + 1), moverOf(a, vr.at)) : 0;
       const cmp = cur.k || vr.at >= n ? '' : Math.abs(d) < 3 ? 'Vale quanto quella giocata in partita.' : d > 0 ? `${d > 15 ? 'Molto meglio' : 'Meglio'} di quella che ${mv ? 'hai' : 'ha'} giocato in partita.` : 'Peggio di quella giocata in partita.';
-      return { id: `v${vr.id}-${cur.k}`, cls: nt.cls, head: headline(node, 1), text: [...(cmp ? [cmp] : []), ...nt.text].slice(0, 4), key: true, scene: 'why', shapes: nt.shapes };
+      return { id: `v${vr.id}-${cur.k}`, cls: nt.cls, head: headline(node, 1), text: [...(cmp ? [cmp] : []), ...nt.text].slice(0, 4), key: true, shapes: nt.shapes };
     }
-    if (close) return { id: 'end', cls: null, head: close.tag ? HABIT[close.tag].ask : 'Partita pulita', text: [close.tag ? 'È la domanda da farti prima di ogni mossa, nella prossima partita.' : 'Nessun errore grave su cui fermarsi. Così si sale.'], key: true, scene: 'end', shapes: [] };
-    if (part === 'home' || !cur.ply) return { id: 'home' + me, cls: null, head: '', text: [...opening.hello, ...opening.tale.lines.filter((l) => !l.includes('teoria fino')), ...opening.tale.lines].slice(0, 3), key: true, scene: g.outcome === 'loss' ? 'loss' : g.outcome === 'win' ? 'win' : 'open', shapes: [] };
+    if (close) return { id: 'end', cls: null, head: close.tag ? HABIT[close.tag].ask : 'Partita pulita', text: [close.tag ? 'È la domanda da farti prima di ogni mossa, nella prossima partita.' : 'Nessun errore grave su cui fermarsi. Così si sale.'], key: true, shapes: [] };
+    if (part === 'home' || !cur.ply) return { id: 'home' + me, cls: null, head: '', text: [...opening.hello, ...opening.tale.lines.filter((l) => !l.includes('teoria fino')), ...opening.tale.lines].slice(0, 3), key: true, shapes: [] };
     return at(cur.ply);
   })();
-  const lineOf = (s: Say): Line => {
-    const k = s.id + cast.value, hit = memo.current.get(k);
-    if (hit) return hit;
-    const l = cue(s.scene, [s.head && !/[.!?]$/.test(s.head) ? s.head + '.' : s.head, ...s.text, s.loud ? s.habit : ''].filter(Boolean).join(' '));
-    memo.current.set(k, l);
-    return l;
-  };
-  const spoken = lineOf(say), base = [s0(say.head), ...say.text, say.loud ? say.habit : ''].filter(Boolean).join(' '), aside = spoken.text.length > base.length ? spoken.text.slice(0, spoken.text.length - base.length).trim() : '';
+  const lineOf = (s: Say) => voiced([s.head && !/[.!?]$/.test(s.head) ? s.head + '.' : s.head, ...s.text, s.loud ? s.habit : ''].filter(Boolean).join(' '));
+  const spoken = lineOf(say), base = spoken.text;
   const wants = voice.value === 'on' && (talk.value === 'all' || say.key), live = !moving && !asked && !sheet && !(tab === 'lab' && !demo && !node);
 
-  useEffect(() => void rouse(), [voice.value]);
-  const src = source(), armed = src === 'neural' || src === 'zonos';
+  useEffect(rouse, [voice.value]);
+  const src = source(), armed = src === 'zonos';
   useEffect(() => { hold.value = armed && part === 'walk'; return () => { hold.value = false; }; }, [armed, part]);
   useEffect(() => {
     if (!live) return;
@@ -315,7 +306,6 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
   const score = accOf(a.plies, moverOf(a, 0), me, fixed.current);
   const home = part === 'home' && !vr && !demo && !drill, ending = part === 'end' && !vr && !demo && !drill;
   const nextGame = (() => { const xs = mine.value, i = xs.findIndex((x) => x.id === g.id); return i >= 0 ? xs[i + 1] : undefined; })();
-  const by = spoken.by;
 
   return (
     <div class={'review' + (home ? ' at-home' : '')}>
@@ -339,14 +329,13 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
 
         {(tab === 'coach' || home || ending) && (
           <div class={'coachbox' + (ending ? ' wide' : '')}>
-            <div class="face"><Avatar who={by} /><small>{CAST[by].name}</small></div>
+            <div class="face"><button aria-label="Cambia istruttore" onClick={() => setSheet(true)}><Avatar who={cast.value} /></button><small>{CAST[cast.value].name}</small></div>
             <div class="bubble" aria-live="polite">
               {asked ? (
                 <>{chat.log.slice(-2).map((b, i) => <p key={i} class={b.who}>{b.who === 'coach' ? <Rich t={b.text} spot={setSpot} /> : b.text}{b.more && <Handoff b={b} />}</p>)}{chat.busy && chat.log[chat.log.length - 1]?.who === 'you' && <p class="coach">Ci penso…</p>}</>
               ) : busy ? <p class="soft">Ci penso…</p> : (
                 <>
                   {say.head && <h2>{say.cls && <Mark c={say.cls} />}<span>{say.head}</span>{!drill && !demo && !ending && <b class={'ev ' + (win >= 55 ? 'up' : win <= 45 ? 'dn' : '')} title="Valutazione del motore: più è sopra lo zero, meglio sta il Bianco">{evText(ev)}</b>}</h2>}
-                  {aside && <p class="aside">{aside}</p>}
                   <div class="words">{say.text.map((t) => <p key={t}><Rich t={t} spot={setSpot} /></p>)}{say.habit && <p class="habit">{say.habit}</p>}</div>
                 </>
               )}
@@ -413,5 +402,4 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
     </div>
   );
 }
-const s0 = (h: string) => (h && !/[.!?]$/.test(h) ? h + '.' : h);
 const copy = (t: string, ok: string) => navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('Il browser non permette di copiare', true));

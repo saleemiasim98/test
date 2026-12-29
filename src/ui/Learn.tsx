@@ -12,8 +12,8 @@ import { planFor } from '../core/openings';
 import { puzzles } from '../core/puzzles';
 import { boardFen, makeSolo, soloMove, soloOk } from '../core/solo';
 import { itSan, lower, sayMove, type Shape } from '../core/words';
-import { club, go, items, mark, say } from '../store';
-import { knock, knockSan, stage } from './audio';
+import { club, cast, go, items, mark, say } from '../store';
+import { knock, knockSan } from './audio';
 import { CAST } from '../core/cast';
 import { Avatar } from './Cast';
 import { Board } from './Board';
@@ -73,7 +73,7 @@ function Hub() {
 
 /** Il volto dell'istruttore accanto a una consegna. */
 const Voice = ({ title, children }: { title: string; children: preact.ComponentChildren }) => {
-  const by = useMemo(() => stage('chat', '').by, []);
+  const by = cast.value;
   return <div class="coachbox"><div class="face"><Avatar who={by} /><small>{CAST[by].name}</small></div><div class="bubble" aria-live="polite"><h2><span>{title}</span></h2><div class="words">{children}</div></div></div>;
 };
 const Head = ({ title, sub, back = 'impara', children }: { title: string; sub: string; back?: string; children?: preact.ComponentChildren }) => <header class="bar"><button class="round" aria-label="Indietro" onClick={() => go(back)}><Icon n="prev" /></button><div class="title"><strong>{title}</strong><small>{sub}</small></div>{children}</header>;

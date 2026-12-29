@@ -7,8 +7,8 @@ import { getLive, getPool } from '../core/engine';
 import { analyze, forSide, isSerious, sanOf, winPct, type Game } from '../core/game';
 import { evText, itSan, note, sayMove, type Shape } from '../core/words';
 import { localDay } from '../core/progress';
-import { addGames, club, go, mark, myLevel, nick, seat, say, type Seat } from '../store';
-import { knock, knockSan, stage } from './audio';
+import { addGames, cast, club, go, mark, myLevel, nick, seat, say, type Seat } from '../store';
+import { knock, knockSan } from './audio';
 import { CAST } from '../core/cast';
 import { Avatar } from './Cast';
 import { Board } from './Board';
@@ -157,7 +157,7 @@ function Seated({ s }: { s: Seat }) {
   const h = c.history(), at = look ?? h.length, shown = look === null ? fen : fenOf(s, look), lastU = s.moves[at - 1] ?? null;
   const danger: Shape[] = s.coach && threats && !two && !over && turn === me && look === null && !hint ? hanging(parseBoard(fen), me, 1).slice(0, 3).map((x) => ({ from: x.by, to: x.sq, kind: 'bad' })) : [];
   const [result, ...how] = (over ?? '').split(' '), won = result !== '1/2-1/2' && (result === '1-0') === (me === 'w'), final = !over ? '' : result === '1/2-1/2' ? 'Patta' : two ? `Vince il ${result === '1-0' ? 'Bianco' : 'Nero'}` : won ? 'Hai vinto' : 'Hai perso';
-  const pal = useMemo(() => stage('chat', '').by, []);
+  const pal = cast.value;
   const strip = (k: Color) => {
     const mineK = two || k === me;
     return <div class="player">{mineK ? <span class={'chip ' + k} /> : <Medal p={FACE[bot!.id]} tone={['misura', ...BOTS.map((x) => x.id)].indexOf(bot!.id)} />}<strong>{two ? (k === 'w' ? 'Bianco' : 'Nero') : k === me ? nick.value || 'Tu' : bot!.name}</strong><small>{!mineK && bot!.id !== 'motore' ? s.elo : ''}</small><Took fen={shown} c={k} />{s.clock && <time class={turn === k && ticking ? (left(k) < 20000 ? 'on low' : 'on') : ''}>{clockText(left(k))}</time>}</div>;

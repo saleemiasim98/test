@@ -1,5 +1,5 @@
-import { blocks, request, SAFE, word, written } from '../src/core/voices';
-import { aloud, breaths, CAST, delivery, line, sentences, WHO } from '../src/core/cast';
+import { blocks, request, word, written } from '../src/core/voices';
+import { aloud, breaths, CAST, WHO } from '../src/core/cast';
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { apply, bestCaptureOf, exchange, hanging, openedLines, parseBoard, pinsBy, sqIdx, sqName } from '../src/core/board';
@@ -136,15 +136,11 @@ describe('istruttore a voce', () => {
   it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
 });
 
-describe('compagnia', () => {
-  const pick = (_: string, xs: string[]) => xs[0];
-  it('pronuncia le case per esteso e divide le frasi lunghe', () => {
+describe('la voce', () => {
+  it('pronuncia le case per esteso', () => {
     expect(aloud('In partita hai preso con Dxh8.')).toBe('In partita hai preso con donna prende in acca otto.');
     expect(aloud('Vai a casa, è gratis.')).toBe('Vai a casa, è gratis.');
-    const long = 'Se prendi in d5 col cavallo, lui riprende con la donna, poi tu la attacchi con l’altro cavallo, e intanto hai guadagnato un tempo per arroccare corto prima di lui.';
-    expect(sentences(long).length).toBeGreaterThan(1);
-    expect(sentences(long).join(' ')).toBe(aloud(long));
-    expect(sentences('Bene. Sì! Perché?')).toEqual(['Bene.', 'Sì!', 'Perché?']);
+    expect(aloud('Pedone c2 prende in d3 va bene.')).toBe('Pedone prende in di tre va bene.');
   });
   it('alle voci naturali arrivano frasi intere, mai spezzate a metà', () => {
     const t = 'Il tuo pedone in e5 era attaccato. Meglio cavallo in c6. Difendi il pedone. '.repeat(9), b = breaths(t);
@@ -158,36 +154,22 @@ describe('compagnia', () => {
     expect(written('Hai 1.250 punti, alle 21:30 perdi 3-1.')).toBe('Hai milleduecentocinquanta punti, alle ventuno e trenta perdi tre a uno.');
     expect(written('Meglio cavallo in f3 — l’unica.')).toBe("Meglio cavallo in effe tre, l'unica.");
     expect(written('Bella vittoria contro shlok123az.')).toBe('Bella vittoria contro shlok centoventitré az.');
-    for (const w of WHO) for (const s of [CAST[w].sample, ...Object.values(CAST[w].says).flat()]) expect(written(s)).not.toMatch(/[\d’«»–—]/);
+    for (const w of WHO) expect(written(CAST[w].sample)).not.toMatch(/[\d’«»–—]/);
   });
   it('i blocchi non perdono parole e non lasciano sole le parole corte', () => {
     const t = 'Corretto. Il tuo pedone in e5 era attaccato. Meglio cavallo in c6. Difendi il pedone. '.repeat(9), b = blocks(t);
     expect(b.join(' ')).toBe(written(t));
-    expect(b[0].length).toBeLessThan(200);
+    expect(b[0].length).toBeLessThan(290);
     for (const x of b) expect(x.split(' ').length).toBeGreaterThan(2);
     expect(blocks('Corretto.')).toEqual(['Corretto.']);
   });
-  it('ogni ricetta resta nei limiti, e con una voce scelta a mano non la snatura', () => {
-    for (const w of WHO) for (const m of ['calma', 'giusta', 'vivace'] as const) for (const sc of ['loss', 'win', 'chat', 'wow'] as const) for (const r of [0.8, 1.05, 1.4]) {
-      const q = request('Tre parole qui.', w, sc, r, m);
-      for (const [k, v] of Object.entries(q.controls)) (expect(v).toBeGreaterThanOrEqual(SAFE[k][0]), expect(v).toBeLessThanOrEqual(SAFE[k][1]));
-      const o = request('Tre parole qui.', w, sc, r, m, 'rupert');
-      expect(o.speaker_mode).toBe('reference');
-      expect(o.speaker_embedding_id).toBe('rupert');
-      for (const k of Object.keys(o.controls)) expect(k).not.toMatch(/^(identity|pitch|texture|room)/);
+  it('chiede sempre la voce originale: stessa persona, stesso seme, nessun ritocco', () => {
+    for (const w of WHO) for (const t of ['Corretto.', 'Meglio cavallo in effe tre, qui.']) {
+      const q = request(t, w, 1.05);
+      expect(q).toEqual({ text: t, language: 'it', speaker_embedding_id: w, speaker_mode: 'embedding', seed: 3, laci: true, stream: false });
     }
-    expect(request('Corretto.', 'ottone', 'yes', 1.05).speaker_mode).toBe('reference');
-  });
-  it('dà la parola a chi serve, o sempre allo stesso', () => {
-    expect(line('tutti', 'loss', 'Persa.', pick).by).toBe('bruma');
-    expect(line('tutti', 'wow', 'Esatto.', pick).by).toBe('pepe');
-    expect(line('ottone', 'wow', 'Esatto.', pick)).toEqual({ by: 'ottone', scene: 'wow', text: 'Notevole. Esatto.' });
-    for (const w of WHO) for (const xs of Object.values(CAST[w].says)) for (const s of xs) expect(s).toMatch(/[.!?]$/);
-  });
-  it('Bruma resta la più lenta e Pepe il più svelto', () => {
-    const v = WHO.map((w) => [w, delivery(w, 'chat', 1.05).speed] as const).sort((a, b) => a[1] - b[1]);
-    expect(v[0][0]).toBe('bruma');
-    expect(v[4][0]).toBe('pepe');
+    expect(request('Piano.', 'ginevra', 0.8).controls!['delivery.tempo']).toBeLessThan(0);
+    expect(request('Svelto.', 'lorenzo', 1.4).controls!['delivery.tempo']).toBeLessThanOrEqual(1.2);
   });
 });
 

@@ -4,11 +4,12 @@ import { signal } from '@preact/signals';
 import engine from '../../vendor/zonos/worker.js?raw';
 import codec from '../../vendor/zonos/codec-worker.js?raw';
 import type { Line } from '../core/cast';
-import { blocks, request, type Mood } from '../core/voices';
+import { blocks, request } from '../core/voices';
 import { BASES } from './bases';
-import type { State } from './neural';
 import { grab, key, store, type VoiceFile } from './shelf';
 
+export type State = { s: 'none' } | { s: 'get'; got: number } | { s: 'wake' } | { s: 'ready' } | { s: 'error'; why: string };
+export const RATE = 44100;
 export const zonos = signal<State>({ s: 'none' });
 const FROM = 'https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/web/';
 const FILES: VoiceFile[] = `backbone/manifest.json 33646 f814bd3f85cf039b99492f1fce92580adee9b879649bb18ee6d9c52411cd6362
@@ -47,7 +48,9 @@ const loose = new Map<string, ArrayBuffer>();
 export async function wake(net: boolean) {
   if (!['none', 'error'].includes(zonos.value.s) || able.value === false) return;
   if (!net && zonos.value.s === 'error') return; // dopo un guasto si riparte solo se lo chiede l'utente
-  const have = new Set((await store('readonly', (s) => s.getAllKeys())) ?? []);
+  const all = (await store('readonly', (s) => s.getAllKeys())) ?? [], have = new Set(all), ours = new Set<IDBValidKey>(FILES.map(key));
+  // le voci di prima, quelle finte, non servono più: si libera lo spazio
+  for (const k of all) if (!ours.has(k)) await store('readwrite', (s) => s.delete(k));
   if (!['none', 'error'].includes(zonos.value.s)) return;
   const miss = FILES.filter((f) => !have.has(key(f)) && !loose.has(f.name));
   if (miss.length && !net) return;
@@ -161,8 +164,8 @@ function next() {
   main.postMessage({ type: 'req', id: j.id, method: 'POST', path: '/v2/generate', headers: { 'content-type': 'application/json' }, body: b }, [b]);
   limit = window.setTimeout(() => crash('Le voci non rispondono più. Riprova.'), 90000);
 }
-function make(text: string, l: Pick<Line, 'by' | 'scene'>, o: How, urgent: boolean): Promise<Wave | null> {
-  const body = request(text, l.by, l.scene, o.rate, o.mood(l.by), o.base(l.by)), k = JSON.stringify(body), hit = cache.get(k);
+function make(text: string, by: Line['by'], rate: number, urgent: boolean): Promise<Wave | null> {
+  const body = request(text, by, rate), k = JSON.stringify(body), hit = cache.get(k);
   if (hit) return Promise.resolve(hit);
   let j = now?.k === k ? now : todo.find((x) => x.k === k);
   if (!j) {
@@ -184,16 +187,15 @@ function make(text: string, l: Pick<Line, 'by' | 'scene'>, o: How, urgent: boole
   next();
   return j.p;
 }
-export type How = { rate: number; mood: (w: Line['by']) => Mood | undefined; base: (w: Line['by']) => string | undefined };
 /** I blocchi di una battuta, da suonare in ordine. */
-export const render = (l: Line, o: How) => blocks(l.text).map((s) => make(s, l, o, true));
+export const render = (l: Line, rate: number) => blocks(l.text).map((s) => make(s, l.by, rate, true));
 /** Prepara in anticipo quello che probabilmente serve fra poco. Sostituisce i preparativi precedenti. */
-export function warm(lines: Line[], o: How) {
+export function warm(lines: Line[], rate: number) {
   if (zonos.value.s !== 'ready') return;
   const old = todo.filter((j) => !j.urgent);
   todo = todo.filter((j) => j.urgent);
   old.forEach((j) => j.done(null));
-  for (const l of lines) for (const s of blocks(l.text)) void make(s, l, o, false);
+  for (const l of lines) for (const s of blocks(l.text)) void make(s, l.by, rate, false);
 }
 /** Chi parlava è stato interrotto: i blocchi che aspettavano non servono più. */
 export function forget() {

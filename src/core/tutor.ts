@@ -112,6 +112,7 @@ const PIECE: Record<string, string> = { R: 're', D: 'donna', T: 'torre', A: 'alf
 /** Trasforma le sigle in parole, così la voce dice "cavallo prende in f 7, scacco" e non "C x f 7 più". */
 export function spoken(s: string): string {
   return s
+    .replace(/(pedone) [a-h][1-8] prende/gi, '$1 prende') // la casa di partenza si vede sulla scacchiera
     .replace(/O-O-O([+#]?)/g, 'arrocco lungo').replace(/O-O([+#]?)/g, 'arrocco corto')
     .replace(/(?<![\p{L}\d])([RDTAC])?([a-h])?([1-8])?(x)?([a-h])([1-8])(?:=([DTAC]))?([+#])?(?![\p{L}\d])/gu, (all, p, f, r, x, c, n, q, e) => {
       if (!p && !x && !q && !e) return f || r ? all : `${c} ${n}`;
