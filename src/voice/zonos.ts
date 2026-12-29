@@ -113,7 +113,8 @@ function down() {
 }
 const crash = (why: string) => { down(); zonos.value = { s: 'error', why }; };
 const spawn = (code: string) => {
-  const u = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = new Worker(u, { type: 'module' });
+  // non come modulo: con la pagina aperta dal disco Chrome lo rifiuterebbe
+  const u = URL.createObjectURL(new Blob([`(()=>{"use strict";${code}\n})()`], { type: 'text/javascript' })), w = new Worker(u, { name: 'voci' });
   setTimeout(() => URL.revokeObjectURL(u), 20000);
   return w;
 };

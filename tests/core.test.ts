@@ -171,9 +171,9 @@ describe('compagnia', () => {
     for (const w of WHO) for (const m of ['calma', 'giusta', 'vivace'] as const) for (const sc of ['loss', 'win', 'chat', 'wow'] as const) for (const r of [0.8, 1.05, 1.4]) {
       const q = request('Tre parole qui.', w, sc, r, m);
       for (const [k, v] of Object.entries(q.controls)) (expect(v).toBeGreaterThanOrEqual(SAFE[k][0]), expect(v).toBeLessThanOrEqual(SAFE[k][1]));
-      const o = request('Tre parole qui.', w, sc, r, m, 'willow');
+      const o = request('Tre parole qui.', w, sc, r, m, 'rupert');
       expect(o.speaker_mode).toBe('reference');
-      expect(o.speaker_embedding_id).toBe('willow');
+      expect(o.speaker_embedding_id).toBe('rupert');
       for (const k of Object.keys(o.controls)) expect(k).not.toMatch(/^(identity|pitch|texture|room)/);
     }
     expect(request('Corretto.', 'ottone', 'yes', 1.05).speaker_mode).toBe('reference');
