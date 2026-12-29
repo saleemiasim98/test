@@ -1,5 +1,5 @@
 // Funziona anche senza rete: prima la rete per la pagina, prima la copia locale per il resto.
-const CACHE = 'secondo-1';
+const CACHE = 'secondo-2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

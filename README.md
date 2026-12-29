@@ -2,6 +2,8 @@
 
 Rivede le tue partite di scacchi e ti spiega **perché** una mossa era sbagliata, in italiano e sulla scacchiera.
 
+![La pagina iniziale](media/oggi.png)
+
 ![La revisione di una partita](media/revisione.png)
 
 ## Usarlo
@@ -19,11 +21,16 @@ Inserisci il tuo nickname di chess.com, oppure incolla un PGN.
 - **Analisi.** Tre linee del motore dal vivo, pezzi in pericolo, linee aperte, controllo delle case, e cosa hai giocato tu in quella posizione nelle altre partite.
 - **Domande.** Chiedi scrivendo o parlando. Dentro Claude risponde Claude, con Stockfish in mano.
 - **Cinque personaggi, cinque voci.** Viola la volpe, Bruma la lumaca (calmissima), Pepe il granchio, Ottone il gufo, Olmo l'orso. Si danno il cambio secondo il momento, oppure ne scegli uno. Le voci sono neurali, si scaricano una volta (149 MB) e girano sul dispositivo.
+- **Gioca.** Undici avversari dal principiante a Stockfish, più uno su misura. Con l'istruttore accanto ti ferma prima di un errore grave.
+- **Problemi.** 10.800 posizioni con punteggio, problema del giorno, raffiche e 27 temi, oltre ai tuoi errori a ripetizione distanziata.
+- **Impara.** Quindici lezioni da giocare, dieci aperture da ripetere a memoria, coordinate e notazione, finali, tredici partite celebri in cui indovinare la mossa.
+- **Analisi libera.** Componi o incolla una posizione, muovi, salva, gioca da lì.
 - **Istruttore.** Errori ordinati per quanto ti costano, stile di gioco, resa per fascia oraria e dopo due sconfitte di fila.
 - **Errori di apertura che ripeti.** Trova le posizioni in cui torni sempre e la mossa sbagliata che ci giochi ogni volta.
 - **Com'eri, come sei.** Confronta le partite vecchie con le recenti.
 - **Conviene giocare adesso?** Un semaforo basato sui tuoi risultati.
-- **Allenamento.** I tuoi errori a ripetizione distanziata, *Colpo d'occhio* sui pezzi in presa, le partite vinte da richiudere e i finali di base.
+
+Il confronto con chess.com, funzione per funzione, è in [FUNZIONI.md](FUNZIONI.md).
 
 Partite e analisi restano nel browser. L'unico servizio esterno è l'API pubblica di chess.com. Usalo solo a partita finita.
 
@@ -40,7 +47,7 @@ Preact, TypeScript, Vite. La logica è in `src/core`, l'interfaccia in `src/ui`.
 
 ## Licenze
 
-Codice GPL-3.0, come [Stockfish.js](https://github.com/nmrugg/stockfish.js), il motore incluso. Pezzi di Colin M.L. Burnett (GPL/CC BY-SA). Nomi delle aperture da [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Carattere Archivo (OFL). Progetto non collegato a chess.com.
+Codice GPL-3.0, come [Stockfish.js](https://github.com/nmrugg/stockfish.js), il motore incluso. Pezzi Merida di Armando Hernandez Marroquin (GPLv2+) e classici di Colin M.L. Burnett (GPL/CC BY-SA). Problemi dal [database di Lichess](https://database.lichess.org/#puzzles) (CC0). Nomi delle aperture da [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Caratteri Bodoni Moda e Hanken Grotesk (OFL). Progetto non collegato a chess.com.
 
 ## Metterlo online
 

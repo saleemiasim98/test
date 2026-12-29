@@ -2,9 +2,10 @@ import { Chess } from 'chess.js';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { colorOf, parseBoard, sqIdx, sqName, type Color } from '../core/board';
 import type { Shape } from '../core/words';
+import { men } from '../store';
 
-const urls = import.meta.glob('../pieces/*.svg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
-export const pieceUrl = (p: string) => urls[`../pieces/${colorOf(p)}${p.toUpperCase()}.svg`];
+const urls = { ...import.meta.glob('../pieces/*.svg', { query: '?url', import: 'default', eager: true }), ...import.meta.glob('../pieces2/*.svg', { query: '?url', import: 'default', eager: true }) } as Record<string, string>;
+export const pieceUrl = (p: string) => urls[`../pieces${men.value === 'merida' ? '2' : ''}/${colorOf(p)}${p.toUpperCase()}.svg`];
 
 type Man = { id: number; p: string; sq: number };
 let uid = 0;
@@ -29,13 +30,13 @@ const dist = (a: number, b: number) => Math.hypot((a >> 3) - (b >> 3), (a & 7) -
 
 export type BoardProps = {
   fen: string; view: Color; last?: string | null; shapes?: Shape[]; marks?: Record<number, string>; heat?: number[] | null;
-  badge?: { sq: number; mark: string; cls: string } | null; canMove?: Color | 'both' | null; onMove?: (uci: string) => void; onTap?: (sq: number) => void; small?: boolean; label?: string; tint?: string | null;
+  badge?: { sq: number; mark: string; cls: string } | null; canMove?: Color | 'both' | null; onMove?: (uci: string) => void; onTap?: (sq: number) => void; small?: boolean; bare?: boolean; label?: string; tint?: string | null;
 };
 
-export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, canMove, onMove, onTap, small, label, tint }: BoardProps) {
-  const men = useRef<Man[]>([]), key = useRef('');
+export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, canMove, onMove, onTap, small, bare, label, tint }: BoardProps) {
+  const set = useRef<Man[]>([]), key = useRef('');
   const b = useMemo(() => parseBoard(fen), [fen]);
-  if (key.current !== fen) (men.current = follow(men.current, b)), (key.current = fen);
+  if (key.current !== fen) (set.current = follow(set.current, b)), (key.current = fen);
   const [sel, setSel] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ sq: number; x: number; y: number } | null>(null);
   const [promo, setPromo] = useState<{ from: number; to: number } | null>(null);
@@ -100,13 +101,13 @@ export function Board({ fen, view, last, shapes = [], marks = {}, heat, badge, c
         return (
           <div key={i} class={`sq ${dark ? 'dk' : 'lt'}${i === lf || i === lt ? ' last' : ''}${i === sel ? ' sel' : ''} ${marks[i] ?? ''}`} style={{ left: pct(x), top: pct(y) }}>
             {h !== 0 && <i class={h > 0 === (view === 'w') ? 'heat us' : 'heat them'} style={{ opacity: Math.min(0.75, 0.2 + Math.abs(h) * 0.17) }} />}
-            {!small && x === 0 && <span class="rk">{8 - (i >> 3)}</span>}
-            {!small && y === 7 && <span class="fl">{'abcdefgh'[i & 7]}</span>}
+            {!small && !bare && x === 0 && <span class="rk">{8 - (i >> 3)}</span>}
+            {!small && !bare && y === 7 && <span class="fl">{'abcdefgh'[i & 7]}</span>}
             {targets.has(i) && <i class={b[i] ? 'ring' : 'dot'} />}
           </div>
         );
       })}
-      {men.current.map((m) => {
+      {set.current.map((m) => {
         const [x, y] = xy(m.sq), d = drag?.sq === m.sq && box;
         const st = d ? { transform: `translate(${((drag!.x - box.left) / box.width) * 800 - 50}%, ${((drag!.y - box.top) / box.height) * 800 - 50}%)`, transition: 'none', zIndex: 5 } : { transform: `translate(${x * 100}%, ${y * 100}%)` };
         return <div key={m.id} class="man" style={{ ...st, backgroundImage: `url("${pieceUrl(m.p)}")` }} />;

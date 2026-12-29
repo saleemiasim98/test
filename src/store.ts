@@ -7,6 +7,7 @@ import { analyze, gameFromPgn, splitPgns, upgrade, VERSION, type Analysis, type 
 import { getPool } from './core/engine';
 import { badHabits, type Verdict } from './core/home';
 import { drills, mood, profile, habits, type Item } from './core/coach';
+import { localDay, streak } from './core/progress';
 
 const ls = {
   get: (k: string, d: string) => {
@@ -33,7 +34,8 @@ export const askFirst = saved<'on' | 'off'>('askFirst', 'off');
 export const keysFor = saved<'both' | 'me'>('keysFor', 'both');
 export const reply = saved<'on' | 'off'>('reply', 'off');
 export const arrows = saved<'on' | 'off'>('arrows', 'on');
-export const wood = saved<'viola' | 'bosco' | 'legno' | 'mare' | 'grafite'>('wood', 'viola');
+export const wood = saved<'salvia' | 'noce' | 'mare' | 'grafite' | 'viola'>('legno', 'salvia');
+export const men = saved<'merida' | 'classici'>('men', 'merida');
 effect(() => { document.documentElement.dataset.board = wood.value; });
 export const goal = saved<string>('goal', '1000');
 effect(() => {
@@ -73,7 +75,7 @@ export function say(text: string, bad = false) {
 }
 
 export const gameList = computed(() => [...games.value.values()].sort((a, b) => b.end - a.end));
-export const mine = computed(() => gameList.value.filter((g) => g.me && (!nick.value || !g.owner || g.owner === nick.value.toLowerCase())));
+export const mine = computed(() => gameList.value.filter((g) => g.me && g.timeClass !== 'bot' && (!nick.value || !g.owner || g.owner === nick.value.toLowerCase())));
 export const items = computed<Item[]>(() => mine.value.flatMap((g) => (analyses.value.has(g.id) ? [{ g, a: analyses.value.get(g.id)! }] : [])));
 export const moodNow = computed(() => mood(mine.value));
 export const profileNow = computed(() => profile(items.value));
@@ -245,6 +247,7 @@ export async function eraseAll() {
   cards.value = new Map();
   eyeRuns.value = [];
   book.value = null;
+  club.value = { ...EMPTY };
   ls.set('book', 'null');
   nick.value = '';
 }
@@ -286,3 +289,32 @@ export const oldOnes = computed(() => {
   const now = mine.value[0]?.end ?? 0, old = mine.value.filter((g) => g.end && now - g.end > 21 * 86400);
   return old.slice(0, 40).filter((g) => !analyses.value.has(g.id)).slice(0, 10).map((g) => g.id);
 });
+
+// ---- il circolo: tutto quello che fai fuori dalle partite di chess.com
+export type Rush = '3' | '5' | 'viva';
+export type Club = {
+  days: string[]; lessons: Record<string, number>; masters: Record<string, number>; openings: Record<string, number>; drills: Record<string, number>;
+  vision: Record<string, number>; bots: Record<string, [number, number, number]>; adapt: number; fav: string[]; spots: { at: number; name: string; fen: string }[];
+  pz: { r: number; n: number; ok: number; seen: string[]; line: number[]; th: Record<string, [number, number]>; rush: Partial<Record<Rush, number>>; day: Record<string, boolean>; run: number; best: number };
+};
+const EMPTY: Club = { days: [], lessons: {}, masters: {}, openings: {}, drills: {}, vision: {}, bots: {}, adapt: 0, fav: [], spots: [], pz: { r: 0, n: 0, ok: 0, seen: [], line: [], th: {}, rush: {}, day: {}, run: 0, best: 0 } };
+const readClub = (): Club => { try { const x = JSON.parse(ls.get('club', '{}')); return { ...EMPTY, ...x, pz: { ...EMPTY.pz, ...x.pz } }; } catch { return { ...EMPTY }; } };
+export const club = signal<Club>(readClub());
+effect(() => ls.set('club', JSON.stringify(club.value)));
+/** Aggiorna il circolo e segna che oggi ci sei stato. */
+export function mark(f: (c: Club) => Partial<Club>, active = true) {
+  const c = club.value, d = localDay();
+  club.value = { ...c, ...f(c), days: active && !c.days.includes(d) ? [...c.days.slice(-400), d] : c.days };
+}
+export const days = computed(() => streak(club.value.days));
+/** Il punteggio da cui partire: quello rapid di chess.com, se c'è. */
+export const myLevel = computed(() => { const g = mine.value.find((x) => x.timeClass === 'rapid' && x.rated) ?? mine.value.find((x) => x.rated); return (g && (g.me === 'w' ? g.wr : g.br)) || 600; });
+export const pzRating = computed(() => club.value.pz.r || Math.max(400, Math.min(1800, myLevel.value + 150)));
+export const seen = computed(() => new Set(club.value.pz.seen));
+export const star = (id: string) => mark((c) => ({ fav: c.fav.includes(id) ? c.fav.filter((x) => x !== id) : [...c.fav, id] }), false);
+
+// ---- la partita sul tavolo resta anche se chiudi la pagina
+export type Seat = { id: string; bot: string | null; elo: number; me: 'w' | 'b'; start: string; clock: [number, number] | null; coach: boolean; moves: string[]; left: [number, number]; over: string | null; at: number };
+const readSeat = (): Seat | null => { try { return JSON.parse(ls.get('seat', 'null')); } catch { return null; } };
+export const seat = signal<Seat | null>(readSeat());
+effect(() => ls.set('seat', JSON.stringify(seat.value)));

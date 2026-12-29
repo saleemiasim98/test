@@ -22,13 +22,13 @@ export function Minis({ refs, max = 4 }: { refs: Ref[]; max?: number }) {
 
 export function Coach() {
   const p = profileNow.value, m = moodNow.value, hs = habitsNow.value, todo = mine.value.filter((g) => !analyses.value.has(g.id));
-  if (!mine.value.length) return <Empty title="L'istruttore non ti conosce ancora"><p>Collega il tuo nickname di chess.com e analizza qualche partita.</p><button class="btn main" onClick={() => go('')}>Collega chess.com</button></Empty>;
+  if (!mine.value.length) return <Empty title="L’istruttore non ti conosce ancora"><p>Collega il tuo nickname di chess.com e analizza qualche partita.</p><button class="btn main" onClick={() => go('collega')}>Collega chess.com</button></Empty>;
   return (
-    <div class="page coach">
+    <div class="coach">
       {p ? (
-        <header class="type"><p class="soft">Sulle ultime {p.n} partite analizzate giochi come</p><h1>{p.type.name}</h1><p class="lead">{p.type.text}</p></header>
+        <header class="type"><p class="soft">Sulle ultime {p.n} partite analizzate giochi come</p><h2>{p.type.name}</h2><p class="lead">{p.type.text}</p></header>
       ) : (
-        <header class="type"><h1>Mi servono almeno 3 partite analizzate</h1><p class="lead">Più ne vedo, più i consigli diventano tuoi. Con 20 partite il quadro è già affidabile.</p></header>
+        <header class="type"><h2>Mi servono almeno 3 partite analizzate</h2><p class="lead">Più ne vedo, più i consigli diventano tuoi. Con 20 partite il quadro è già affidabile.</p></header>
       )}
       {todo.length > 0 && !batch.value && <div class="row"><button class="btn main" onClick={() => analyzeMany(todo.slice(0, 20).map((g) => g.id))}>Analizza {Math.min(20, todo.length) === 1 ? 'un’altra partita' : `altre ${Math.min(20, todo.length)} partite`}</button></div>}
 

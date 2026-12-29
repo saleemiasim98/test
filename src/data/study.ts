@@ -1,0 +1,30 @@
+// Aperture da studiare e posizioni da giocare fino in fondo.
+export type Study = { id: string; name: string; me: 'w' | 'b'; level: 1 | 2; idea: string; line: string; then: string };
+export const STUDIES: Study[] = [
+  { id: 'italiana', name: 'Partita Italiana', me: 'w', level: 1, idea: 'Cavallo e alfiere fuori subito, tutti e due verso f7. È l’apertura più chiara per cominciare.', line: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O', then: 'Hai sviluppato, arroccato e puoi preparare d4 con calma.' },
+  { id: 'londra', name: 'Sistema Londra', me: 'w', level: 1, idea: 'Sempre le stesse mosse, qualunque cosa faccia lui. Poca teoria e posizioni solide.', line: 'd4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6 Bg3 O-O Bd3', then: 'Il centro è fermo, l’alfiere è fuori dalla catena dei pedoni. Ora arrocca.' },
+  { id: 'scozzese', name: 'Partita Scozzese', me: 'w', level: 1, idea: 'Apri subito il centro e ottieni spazio per tutti i pezzi.', line: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bb4 Nxc6 bxc6 Bd3 O-O O-O', then: 'Posizione aperta, pezzi attivi, re al sicuro.' },
+  { id: 'gambetto', name: 'Gambetto di donna', me: 'w', level: 2, idea: 'Offri un pedone di lato per avere più centro. Se lo prende, di solito lo recuperi.', line: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6 Bd3', then: 'Premi su d5 e sviluppi senza fretta.' },
+  { id: 'spagnola', name: 'Partita Spagnola', me: 'w', level: 2, idea: 'L’alfiere infastidisce il cavallo che difende e5. È l’apertura più studiata di tutte.', line: 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3', then: 'Prepari d4 e tieni l’alfiere puntato su f7.' },
+  { id: 'e5', name: 'Contro e4: rispondere e5', me: 'b', level: 1, idea: 'Stesso spazio al centro, cavalli fuori, arrocco veloce. Il modo più semplice di difendersi.', line: 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 O-O d6 c3 O-O', then: 'Sei allo stesso punto del Bianco, senza debolezze.' },
+  { id: 'donna-presto', name: 'Contro la donna in h5', me: 'b', level: 1, idea: 'Al tuo livello capita spesso: la donna esce subito e punta e5 e f7. Prima difendi, poi la scacci guadagnando tempo.', line: 'e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 Ne2 Bg7 d3 d6', then: 'La donna ha girato a vuoto e tu hai sviluppato tre pezzi.' },
+  { id: 'scandinava', name: 'Difesa Scandinava', me: 'b', level: 1, idea: 'Attacchi subito il pedone in e4: lui deve decidere alla seconda mossa.', line: 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5', then: 'Alfiere fuori prima di chiudere con e6: è il segreto di questa difesa.' },
+  { id: 'carokann', name: 'Difesa Caro-Kann', me: 'b', level: 2, idea: 'Prima sostieni, poi attacchi il centro. Solidissima, e l’alfiere di c8 esce.', line: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7', then: 'Nessuna debolezza e tutti i pezzi trovano posto.' },
+  { id: 'd5', name: 'Contro d4: rispondere d5', me: 'b', level: 1, idea: 'Tieni il centro e sviluppi dietro ai pedoni.', line: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 Nbd7', then: 'Posizione solida. Poi c5 libera il tuo gioco.' },
+];
+
+export type DrillPos = { id: string; name: string; group: 'Finali' | 'Attaccare' | 'Difendersi' | 'Vantaggio'; fen: string; me: 'w' | 'b'; goal: 'win' | 'draw'; tip: string };
+export const DRILLS: DrillPos[] = [
+  { id: 'opp-win', name: 'Opposizione: vincere', group: 'Finali', fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', me: 'w', goal: 'win', tip: 'Il tuo re è davanti al pedone. Fai strada di lato, poi spingi.' },
+  { id: 'opp-draw', name: 'Opposizione: salvarsi', group: 'Finali', fen: '8/8/8/4k3/4P3/4K3/8/8 b - - 0 1', me: 'b', goal: 'draw', tip: 'Resta davanti al pedone. Quando devi arretrare, arretra dritto: così torni sempre di fronte al suo re.' },
+  { id: 'lucena', name: 'Il ponte', group: 'Finali', fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1', me: 'w', goal: 'win', tip: 'Allontana il suo re con uno scacco, poi porta la torre in quarta traversa: ti farà da riparo dagli scacchi.' },
+  { id: 'philidor', name: 'Torre contro torre e pedone', group: 'Finali', fen: '4k3/8/7r/3PK3/8/8/8/R7 b - - 0 1', me: 'b', goal: 'draw', tip: 'La torre resta sulla sesta traversa e sbarra la strada al re. Se il pedone avanza, vai a dare scacchi da dietro.' },
+  { id: 'qp', name: 'Donna contro pedone in settima', group: 'Finali', fen: '8/8/8/8/8/1K6/3pk3/7Q w - - 0 1', me: 'w', goal: 'win', tip: 'Con gli scacchi costringi il re davanti al suo pedone. In quel momento avvicini il tuo re.' },
+  { id: 'due-pedoni', name: 'Due pedoni contro uno', group: 'Finali', fen: '8/5k2/6p1/8/4KPP1/8/8/8 w - - 0 1', me: 'w', goal: 'win', tip: 'Crea un pedone passato e usalo come esca: mentre lui lo insegue, il tuo re mangia l’altro.' },
+  { id: 'attacco-h7', name: 'Il re senza difensori', group: 'Attaccare', fen: 'rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 8', me: 'w', goal: 'win', tip: 'Nessun cavallo in f6 a difendere h7. Guarda l’alfiere, il cavallo e la donna: arrivano tutti lì.' },
+  { id: 'settima', name: 'Torri in settima', group: 'Attaccare', fen: '1r4k1/R4ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', me: 'w', goal: 'win', tip: 'Le due torri in settima mangiano i pedoni e stringono il re. Occhio alla tua ultima traversa.' },
+  { id: 'pezzo-meno', name: 'Un cavallo in meno', group: 'Difendersi', fen: 'r1bqkb1r/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4', me: 'b', goal: 'draw', tip: 'Hai perso un cavallo. Non cambiare i pezzi, tieni il re al sicuro e metti problemi a lui.' },
+  { id: 'pezzo-piu', name: 'Un cavallo in più', group: 'Vantaggio', fen: 'r1bqkb1r/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 5', me: 'w', goal: 'win', tip: 'Cambia i pezzi alla pari, non i pedoni, e non avere fretta di dare matto.' },
+  { id: 'torre-piu', name: 'Una torre in più', group: 'Vantaggio', fen: '2r3k1/5ppp/8/8/8/8/R4PPP/R5K1 w - - 0 1', me: 'w', goal: 'win', tip: 'Occupa la settima, cambia una torre, poi porta il re avanti.' },
+  { id: 'donna-piu', name: 'Una donna in più', group: 'Vantaggio', fen: 'rnb1kbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3', me: 'w', goal: 'win', tip: 'Sviluppa tutto prima di attaccare. Quando hai una donna in più, vince chi non regala niente.' },
+];

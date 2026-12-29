@@ -6,7 +6,7 @@ import { accOf, evAt, fenAt, forSide, moveNo, moverOf, sanOf, winPct, type Analy
 import { level, ways } from '../core/explore';
 import { inWords } from '../core/names';
 import { CLS, evText, itSan, type Shape } from '../core/words';
-import { arrows, askFirst, items, keysFor, rate, reply, sound, talk, voice, wood } from '../store';
+import { arrows, askFirst, items, keysFor, men, rate, reply, sound, talk, voice, wood } from '../store';
 import { Avatar, CastPicker, Voices } from './Cast';
 import { pieceUrl } from './Board';
 import { Bar, Icon, Mark } from './bits';
@@ -42,17 +42,21 @@ export function River({ a, me, at, onPick, tall }: { a: Analysis; me: Color; at:
 }
 
 const START: Record<string, number> = { q: 1, r: 2, b: 2, n: 2, p: 8 };
-/** La riga di un giocatore: nome, pezzi presi, tempo. */
-export function Player({ g, a, c, ply, fen }: { g: Game; a: Analysis; c: Color; ply: number; fen: string }) {
+/** I pezzi presi da un lato, e di quanto è avanti. */
+export function Took({ fen, c }: { fen: string; c: Color }) {
   const b = parseBoard(fen), foe = c === 'w' ? 'b' : 'w', count = (k: string, s: string) => b.filter((p) => p && p.toLowerCase() === k && colorOf(p) === s).length;
   const took = Object.keys(START).flatMap((k) => Array(Math.max(0, START[k] - count(k, foe))).fill(k) as string[]);
   const sum = (s: Color) => b.reduce((n, p) => n + (p && p.toLowerCase() !== 'k' && colorOf(p) === s ? val(p) : 0), 0), lead = sum(c) - sum(foe);
+  return <span class="took" aria-label="Pezzi presi">{took.map((k, i) => <img key={i} class={took[i - 1] === k ? 'near' : ''} src={pieceUrl(c === 'w' ? k : k.toUpperCase())} alt="" />)}{lead > 0 && <b>+{lead}</b>}</span>;
+}
+/** La riga di un giocatore: nome, pezzi presi, tempo. */
+export function Player({ g, a, c, ply, fen }: { g: Game; a: Analysis; c: Color; ply: number; fen: string }) {
   let clock = '';
   for (let i = ply - 1; i >= 0 && !clock; i--) if (moverOf(a, i) === c && a.plies[i].clock !== undefined) { const s = Math.floor(a.plies[i].clock!); clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   return (
     <div class="player">
       <span class={'chip ' + c} /><strong>{c === 'w' ? g.white : g.black}</strong><small>{(c === 'w' ? g.wr : g.br) ?? ''}</small>
-      <span class="took" aria-label="Pezzi presi">{took.map((k, i) => <img key={i} class={took[i - 1] === k ? 'near' : ''} src={pieceUrl(c === 'w' ? k : k.toUpperCase())} alt="" />)}{lead > 0 && <b>+{lead}</b>}</span>
+      <Took fen={fen} c={c} />
       {clock && <time>{clock}</time>}
     </div>
   );
@@ -159,7 +163,12 @@ export function Report({ g, a, me, jump }: { g: Game; a: Analysis; me: Color; ju
   );
 }
 
-const Pick = <T extends string>({ label, hint, v, set, opts }: { label: string; hint?: string; v: T; set: (x: T) => void; opts: [T, string][] }) => (
+/** Colori della scacchiera e forma dei pezzi. */
+export const Looks = () => (<>
+  <Pick label="Scacchiera" v={wood.value} set={(x) => (wood.value = x)} opts={[['salvia', 'Salvia'], ['noce', 'Noce'], ['mare', 'Mare'], ['grafite', 'Grafite'], ['viola', 'Viola']]} />
+  <Pick label="Pezzi" v={men.value} set={(x) => (men.value = x)} opts={[['merida', 'Da libro'], ['classici', 'Classici']]} />
+</>);
+export const Pick = <T extends string>({ label, hint, v, set, opts }: { label: string; hint?: string; v: T; set: (x: T) => void; opts: [T, string][] }) => (
   <div class="opt"><span>{label}{hint && <small>{hint}</small>}</span><div class="seg" role="group" aria-label={label}>{opts.map(([k, n]) => <button key={k} class={v === k ? 'on' : ''} aria-pressed={v === k} onClick={() => set(k)}>{n}</button>)}</div></div>
 );
 const ON: ['on', string][] = [['on', 'Sì']], YN = [...ON, ['off', 'No']] as ['on' | 'off', string][];
@@ -175,7 +184,7 @@ export function Settings({ close }: { close: () => void }) {
       <Pick label="Momenti chiave" v={keysFor.value} set={(x) => (keysFor.value = x)} opts={[['both', 'Di tutti e due'], ['me', 'Solo miei']]} />
       <Pick label="Frecce sulla scacchiera" v={arrows.value} set={(x) => (arrows.value = x)} opts={YN} />
       <Pick label="Suono dei pezzi" v={sound.value} set={(x) => (sound.value = x)} opts={YN} />
-      <Pick label="Scacchiera" v={wood.value} set={(x) => (wood.value = x)} opts={[['viola', 'Viola'], ['bosco', 'Bosco'], ['legno', 'Legno'], ['mare', 'Mare'], ['grafite', 'Grafite']]} />
+      <Looks />
       <label class="opt"><span>Velocità della voce</span><input type="range" min="0.8" max="1.4" step="0.05" value={rate.value} onInput={(e) => (rate.value = e.currentTarget.value)} /></label>
       <h3>Il tuo istruttore</h3>
       <Voices />

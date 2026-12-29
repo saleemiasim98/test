@@ -2,38 +2,61 @@ import { useState } from 'preact/hooks';
 import { inClaude } from '../platform';
 import { batch, bundle, dueNow, eraseAll, go, mine, nick, ready, route, say, sound, stopBatch, theme, toast } from '../store';
 import { VoiceSettings } from './Cast';
-import { Coach } from './Coach';
+import { Icon } from './bits';
 import { Games } from './Games';
-import { Home } from './Home';
+import { Home, Welcome } from './Home';
+import { Lab } from './Lab';
+import { Learn } from './Learn';
+import { Looks } from './parts';
 import { PlayPage } from './Play';
+import { Progress } from './Progress';
+import { Puzzles } from './Puzzles';
+import { Clock, PlayHub, Table } from './Table';
 import { Review } from './Review';
 import { Train } from './Train';
 
-const TABS = [['', 'Oggi'], ['partite', 'Partite'], ['allenamento', 'Allenamento'], ['istruttore', 'Istruttore']];
+const TABS: [string, string, string][] = [['', 'Oggi', 'oggi'], ['gioca', 'Gioca', 'gioca'], ['problemi', 'Problemi', 'problemi'], ['impara', 'Impara', 'impara'], ['partite', 'Partite', 'partite'], ['analisi', 'Analisi', 'analisi'], ['istruttore', 'Progressi', 'progressi']];
+/** Sul telefono stanno in basso queste quattro, il resto sotto «Altro». */
+const THUMB = ['', 'partite', 'gioca', 'problemi'];
 export function App() {
-  const r = route.value, top = r.split('/')[0], rest = r.slice(top.length + 1), tab = ['partita', 'gioca', 'lezione'].includes(top) ? 'partite' : top;
-  const page = !ready.value ? null : top === 'partita' || top === 'lezione' ? <Review id={rest} /> : top === 'gioca' ? <PlayPage key={rest} path={rest} /> : top === 'partite' ? <Games /> : top === 'allenamento' ? <Train key={r} /> : top === 'istruttore' ? <Coach /> : top === 'info' ? <Info /> : <Home />;
+  const r = route.value, [top, sub, arg] = r.split('/'), rest = r.slice(top.length + 1), [more, setMore] = useState(false), due = dueNow.value.length;
+  const tab = top === 'partita' || top === 'lezione' ? 'partite' : top === 'allenamento' ? (sub === 'chiudi' ? 'impara' : 'problemi') : top === 'collega' ? '' : top;
+  // una pagina tenuta fuori dalla partita in corso: «gioca/ID/mossa/lato» riparte da una partita vecchia
+  const page = !ready.value ? null
+    : top === 'partita' || top === 'lezione' ? <Review id={rest} />
+    : top === 'gioca' ? (sub === 'tavolo' ? <Table /> : sub === 'orologio' ? <Clock /> : arg ? <PlayPage key={rest} path={rest} /> : <PlayHub />)
+    : top === 'problemi' ? <Puzzles key={r} sub={sub} arg={arg} />
+    : top === 'allenamento' ? (sub ? <Train key={r} /> : <Puzzles />)
+    : top === 'impara' ? <Learn key={r} sub={sub} arg={arg} />
+    : top === 'analisi' ? <Lab /> : top === 'partite' ? <Games />
+    : top === 'istruttore' ? <Progress sub={sub} /> : top === 'info' ? <Info /> : top === 'collega' ? <Welcome /> : <Home />;
+  const item = ([k, n, ic]: [string, string, string], cls = '') => <a key={k} class={cls} href={'#/' + k} aria-current={tab === k ? 'page' : undefined} onClick={() => setMore(false)}><Icon n={ic} /><span>{n}</span>{k === 'problemi' && due > 0 && <sup>{Math.min(99, due)}</sup>}</a>;
   return (
-    <>
-      <header class="top">
-        <a class="logo" href="#/">Secondo</a>
-        <nav>{TABS.map(([k, n]) => <a key={k} href={'#/' + k} aria-current={tab === k ? 'page' : undefined}>{n}{k === 'allenamento' && dueNow.value.length > 0 && <sup>{Math.min(99, dueNow.value.length)}</sup>}</a>)}</nav>
-        <a class="who" href="#/info">{nick.value || 'Impostazioni'}</a>
-      </header>
-      {batch.value && <div class="batch"><i style={{ width: (batch.value.done / batch.value.total) * 100 + '%' }} /><span>Analizzo {batch.value.done + 1} di {batch.value.total}. Puoi continuare a usare tutto.</span><button onClick={stopBatch}>Ferma</button></div>}
-      <main>{page}</main>
+    <div class="app">
+      <aside class="rail">
+        <a class="logo" href="#/"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5l4 7h8l-4 8 4 14H8l4-14-4-8h8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg><span>Secondo</span></a>
+        <nav aria-label="Pagine">{TABS.map((t) => item(t, THUMB.includes(t[0]) ? '' : 'wide-only'))}
+          <button class="thumb-only" aria-expanded={more} aria-current={!THUMB.includes(tab) && !more ? 'page' : undefined} onClick={() => setMore(!more)}><Icon n="altro" /><span>Altro</span></button></nav>
+        <a class="who" href="#/info" aria-current={top === 'info' ? 'page' : undefined}><Icon n="gear" /><span>{nick.value || 'Impostazioni'}</span></a>
+      </aside>
+      {more && <div class="more" onClick={() => setMore(false)}><div onClick={(e) => e.stopPropagation()}>{TABS.filter((t) => !THUMB.includes(t[0])).map((t) => item(t))}{item(['info', 'Impostazioni', 'gear'])}</div></div>}
+      <div class="view">
+        {batch.value && <div class="batch"><i style={{ width: (batch.value.done / batch.value.total) * 100 + '%' }} /><span>Analizzo {batch.value.done + 1} di {batch.value.total}. Puoi continuare a usare tutto.</span><button onClick={stopBatch}>Ferma</button></div>}
+        <main>{page}</main>
+      </div>
       {toast.value && <div class={'toast' + (toast.value.bad ? ' bad' : '')} role="status"><span>{toast.value.text}</span><button aria-label="Chiudi" onClick={() => (toast.value = null)}>×</button></div>}
-    </>
+    </div>
   );
 }
 
 function Info() {
   const [sure, setSure] = useState(false);
   return (
-    <div class="page narrow">
+    <div class="page narrow prefs">
       <h1>Impostazioni</h1>
       <h2>Aspetto</h2>
       <div class="row">{([['auto', 'Come il dispositivo'], ['dark', 'Scuro'], ['light', 'Chiaro']] as const).map(([k, n]) => <button key={k} class={'btn' + (theme.value === k ? ' main' : '')} onClick={() => (theme.value = k)}>{n}</button>)}</div>
+      <Looks />
       <h2>Chi ti fa lezione</h2>
       <VoiceSettings />
       <h2>Suono delle mosse</h2>
@@ -49,7 +72,7 @@ function Info() {
       <h2>Come funziona</h2>
       <p>Le valutazioni sono di Stockfish 19, che gira qui dentro. Le spiegazioni sono calcolate sulla posizione: chi attacca chi, chi riprende, quali linee si aprono. La precisione usa la formula pubblica di Lichess, quindi può differire di qualche punto da quella di chess.com.</p>
       <p>Usami solo a partita finita: durante il gioco sarebbe un aiuto esterno, vietato dal regolamento.</p>
-      <p class="soft">Stockfish e Stockfish.js: GPL-3.0. Voci: Supertonic 3 di Supertone, licenza Open RAIL-M, eseguite con ONNX Runtime. Pezzi di Colin M.L. Burnett. Nomi delle aperture dal database libero di Lichess. Secondo non è collegato a chess.com.</p>
+      <p class="soft">Stockfish e Stockfish.js: GPL-3.0. Voci: Supertonic 3 di Supertone, licenza Open RAIL-M, eseguite con ONNX Runtime. Pezzi: Merida di Armando Hernandez Marroquin e classici di Colin M.L. Burnett. Problemi e nomi delle aperture dalle raccolte libere di Lichess. Caratteri Bodoni Moda e Hanken Grotesk, licenza OFL. Secondo non è collegato a chess.com.</p>
     </div>
   );
 }

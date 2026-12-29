@@ -25,13 +25,13 @@ async function answer(fen: string, level: Level): Promise<string | null> {
   return (lines.find((_, i) => (r -= w[i]) <= 0) ?? lines[0]).pv[0];
 }
 
-export function PlayOut({ fen: start, me, level: l0, title, intro, onEnd, exits }: { fen: string; me: Color; level: Level; title: string; intro: string; onEnd?: (won: boolean) => void; exits: preact.ComponentChildren }) {
+export function PlayOut({ fen: start, me, level: l0, title, intro, goal = 'win', onEnd, exits }: { fen: string; me: Color; level: Level; title: string; intro: string; goal?: 'win' | 'draw'; onEnd?: (won: boolean, drew: boolean) => void; exits: preact.ComponentChildren }) {
   const [hist, setHist] = useState<{ fen: string; uci: string }[]>([]);
   const [level, setLevel] = useState<Level>(l0);
   const [hint, setHint] = useState<{ shapes: Shape[]; text: string } | null>(null);
   const run = useRef(0);
   const fen = hist.length ? hist[hist.length - 1].fen : start, c = useMemo(() => new Chess(fen), [fen]);
-  const over = c.isGameOver(), won = c.isCheckmate() && c.turn() !== me;
+  const over = c.isGameOver(), mated = c.isCheckmate(), won = (mated && c.turn() !== me) || (over && !mated && goal === 'draw');
   const push = (uci: string) => {
     const x = new Chess(fen), m = x.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] ?? 'q' });
     knockSan(m.san);
@@ -42,7 +42,7 @@ export function PlayOut({ fen: start, me, level: l0, title, intro, onEnd, exits 
   useEffect(() => {
     if (over) {
       knock(won ? 'good' : 'bad');
-      onEnd?.(won);
+      onEnd?.(won, over && !mated);
       return;
     }
     if (c.turn() === me) return;
@@ -59,11 +59,12 @@ export function PlayOut({ fen: start, me, level: l0, title, intro, onEnd, exits 
   const undo = () => { run.current++; setHint(null); setHist((h) => h.slice(0, c.turn() === me ? -2 : -1)); };
   // avviso di stallo: re solo quasi senza mosse
   const foe = c.fen().split(' ')[0].replace(/[^a-zA-Z]/g, '').split('').filter((p) => (p === p.toUpperCase() ? 'w' : 'b') !== me);
-  const msg = c.isCheckmate() ? (won ? 'Matto. L’hai chiusa.' : 'Matto subito. Riprova dalla posizione di partenza.') : c.isStalemate() ? 'Stallo: è patta. Il re non aveva più mosse legali.' : c.isInsufficientMaterial() ? 'Patta: non c’è più materiale per dare matto.' : over ? 'Patta.' : '';
+  const msg = mated ? (won ? 'Matto. L’hai chiusa.' : 'Matto subito. Riprova dalla posizione di partenza.') : over && goal === 'draw' ? 'Patta: era quello che ti serviva.' : c.isStalemate() ? 'Stallo: è patta. Il re non aveva più mosse legali.' : c.isInsufficientMaterial() ? 'Patta: non c’è più materiale per dare matto.' : over ? 'Patta.' : '';
   return (
-    <div class="solo">
-      <section class="stage"><Board fen={fen} view={me} last={hist.length ? hist[hist.length - 1].uci : null} shapes={hint?.shapes} canMove={over ? null : me} onMove={c.turn() === me && !over ? push : undefined} label={title} /></section>
-      <section class="talk"><div class="note">
+    <div class="desk">
+      <section class="stage solo-stage"><Board fen={fen} view={me} last={hist.length ? hist[hist.length - 1].uci : null} shapes={hint?.shapes} canMove={over ? null : me} onMove={c.turn() === me && !over ? push : undefined} label={title} /></section>
+      <section class="panel"><div class="note">
+        <p class="soft">{goal === 'draw' ? 'Obiettivo: non perdere' : 'Obiettivo: vincere'}</p>
         <h1>{title}</h1>
         {msg ? <p class={'verdict ' + (won ? 'ok' : 'no')}>{msg}</p> : <p>{intro}</p>}
         {!over && foe.length === 1 && <p class="ask">Prima di muovere: <strong>dopo questa mossa gli resta una mossa legale?</strong></p>}

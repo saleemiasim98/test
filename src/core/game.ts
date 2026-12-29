@@ -279,7 +279,7 @@ export async function analyze(game: Pick<Game, 'id' | 'pgn'>, eng: Analyst, o: A
         } else if ((cls === 'mistake' || cls === 'blunder') && prev && isSerious(prev.cls) && after >= 40) cls = 'miss';
       }
       if (isBad(cls)) {
-        if (before > 60 && (pos[i + 1].stale || (before > 90 && after < 60 && pos[i + 1].legal <= 2 && hm0(B) <= 9))) tags.push('stalemate');
+        if (before > 60 && (pos[i + 1].stale || (before > 90 && after < 60 && pos[i + 1].legal <= 2 && hm0(B) <= 9 && !attackers(B, sqIdx(uci.slice(2, 4)), other(c)).length))) tags.push('stalemate');
         else {
           const k = causeOf(A, uci, B, next, ev, c);
           if (k.t !== 'none') tags.push(k.t);

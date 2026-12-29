@@ -1,4 +1,4 @@
-import '@fontsource-variable/archivo/wdth.css';
+import './fonts.css';
 import './style.css';
 import { render } from 'preact';
 import { inClaude } from './platform';

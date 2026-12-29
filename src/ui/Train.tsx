@@ -4,11 +4,11 @@ import { BASICS, basicFen, eyePositions, unfinished, type Drill, type EyePos } f
 import { getLive } from '../core/engine';
 import { analyze, sanOf } from '../core/game';
 import { HABIT, itSan, note, sayMove, type Demo, type Shape } from '../core/words';
-import { addEye, cards, drillsNow, dueNow, eyeRuns, go, grade, items, route } from '../store';
+import { addEye, drillsNow, dueNow, go, grade, items, route } from '../store';
 import { knock, knockSan } from './audio';
 import { Board } from './Board';
 import { DemoSteps, useDemo } from './Demo';
-import { Bar, day, Empty } from './bits';
+import { day, Empty } from './bits';
 import { PlayOut } from './Play';
 
 export function Train() {
@@ -16,41 +16,10 @@ export function Train() {
   if (sub === 'errori') return <Drills only={arg} />;
   if (sub === 'occhio') return <Eye />;
   if (sub === 'chiudi') return <Finish which={arg} />;
-  const due = dueNow.value.length, all = drillsNow.value, learned = all.filter((d) => (cards.value.get(d.id)?.box ?? 0) >= 3).length;
-  const uf = unfinished(items.value), eye = eyeRuns.value, lastEye = eye[eye.length - 1];
-  return (
-    <div class="page">
-      <h1>Allenamento</h1>
-      <p class="lead">Niente esercizi presi da un libro: qui ci sono solo posizioni tue.</p>
-      {!items.value.length && <p class="ask">Analizza qualche partita e questa pagina si riempie da sola. I finali di base sono già pronti.</p>}
-      <div class="gyms">
-        <section>
-          <h2>I tuoi errori</h2>
-          <p>Torni nel punto in cui hai sbagliato e cerchi di meglio. Quelli che risolvi tornano dopo qualche giorno, quelli che sbagli tornano subito.</p>
-          <p><strong>{due}</strong> da fare oggi, <strong>{learned}</strong> imparati su {all.length}</p>
-          {all.length > 0 && <Bar v={(learned / all.length) * 100} tone="good" />}
-          <button class="btn main" disabled={!due} onClick={() => go('allenamento/errori')}>{due ? 'Allena gli errori' : all.length ? 'Per oggi hai finito' : 'Ancora vuoto'}</button>
-        </section>
-        <section>
-          <h2>Colpo d'occhio</h2>
-          <p>Una posizione alla volta: tocca tutti i pezzi che si possono prendere guadagnandoci, tuoi e suoi. Allena a vedere gli attacchi da lontano, prima ancora di pensare.</p>
-          <p>{lastEye ? <>Ultima volta: <strong>{lastEye.found} su {lastEye.total}</strong> trovati, {lastEye.secs} secondi a posizione</> : 'Un giro sono 8 posizioni, circa due minuti.'}</p>
-          {eye.length > 1 && <div class="spark" role="img" aria-label="Pezzi trovati nelle ultime prove">{eye.slice(-14).map((r) => <i key={r.at} title={`${r.found} su ${r.total}`} style={{ height: Math.max(6, (r.found / Math.max(1, r.total)) * 100) + '%' }} />)}</div>}
-          <button class="btn main" disabled={eyePositions(items.value).length < 8} onClick={() => go('allenamento/occhio')}>Inizia un giro</button>
-        </section>
-        <section>
-          <h2>Chiudi la partita</h2>
-          <p>Le posizioni che avevi in pugno e non hai vinto. Le rigiochi contro il motore finché non dai matto.</p>
-          {uf.length > 0 ? <div class="minis">{uf.slice(0, 4).map((u) => <button key={u.ref.game} onClick={() => go('allenamento/chiudi/' + u.ref.game)}><Board small fen={u.fen} view={u.me} /><span>{u.foe}, {day(u.at)}</span></button>)}</div> : <p class="soft">Nessuna partita vinta e lasciata andare, per ora.</p>}
-          <h3>Finali di base</h3>
-          <div class="row">{BASICS.map((b) => <button key={b.id} class="btn" onClick={() => go('allenamento/chiudi/' + b.id)}>{b.name}</button>)}</div>
-        </section>
-      </div>
-    </div>
-  );
+  return null;
 }
 
-const Quit = () => <button class="btn" onClick={() => go('allenamento')}>Esci</button>;
+const Quit = ({ to = 'problemi' }: { to?: string }) => <button class="btn" onClick={() => go(to)}>Esci</button>;
 
 function Drills({ only }: { only?: string }) {
   // la lista si fissa all'ingresso: altrimenti cambierebbe sotto le mani a ogni risposta
@@ -98,9 +67,9 @@ function One({ d, head, next }: { d: Drill; head: string; next: (ok: boolean) =>
   const f = sqIdx(d.best.slice(0, 2));
   const ask = HABIT[d.tags.find((t) => t !== 'far') ?? 'enprise'].ask;
   return (
-    <div class="solo">
-      <section class="stage"><Board fen={demo ? dm.fen : fen} view={d.me} last={demo ? dm.uci : last} shapes={demo ? [] : tip > 1 && state === 'ask' ? [{ sq: f, kind: 'good' }] : shapes} canMove={state === 'ask' ? d.me : null} onMove={state === 'ask' ? attempt : undefined} label="Esercizio" /></section>
-      <section class="talk"><div class="note">
+    <div class="desk">
+      <section class="stage solo-stage"><Board fen={demo ? dm.fen : fen} view={d.me} last={demo ? dm.uci : last} shapes={demo ? [] : tip > 1 && state === 'ask' ? [{ sq: f, kind: 'good' }] : shapes} canMove={state === 'ask' ? d.me : null} onMove={state === 'ask' ? attempt : undefined} label="Esercizio" /></section>
+      <section class="panel"><div class="note">
         <p class="soft">{head}. Contro {d.foe}, mossa {d.no}, {day(d.at)}</p>
         <h1>{d.mate ? `Muovi tu: matto in ${d.mate}` : `Muovi tu: trova di meglio di ${itSan(d.played)}`}</h1>
         {state === 'ask' && <>
@@ -156,10 +125,10 @@ function Eye() {
   };
   const left = p.targets.filter((t) => !sel.includes(t.sq)).length;
   return (
-    <div class="solo">
-      <section class="stage"><Board fen={p.fen} view={view} marks={marks} label="Colpo d'occhio" shapes={shown ? p.targets.map((t) => ({ from: t.by, to: t.sq, kind: sel.includes(t.sq) ? ('good' as const) : ('bad' as const) })) : []}
+    <div class="desk">
+      <section class="stage solo-stage"><Board fen={p.fen} view={view} marks={marks} label="Colpo d'occhio" shapes={shown ? p.targets.map((t) => ({ from: t.by, to: t.sq, kind: sel.includes(t.sq) ? ('good' as const) : ('bad' as const) })) : []}
         onTap={shown ? undefined : (s) => b[s] && b[s].toLowerCase() !== 'k' && setSel(sel.includes(s) ? sel.filter((x) => x !== s) : [...sel, s])} /></section>
-      <section class="talk"><div class="note">
+      <section class="panel"><div class="note">
         <p class="soft">{i + 1} di {set.length}</p>
         <h1>Quali pezzi sono in pericolo?</h1>
         {!shown ? <><p>Tocca ogni pezzo, bianco o nero, che l'altro potrebbe prendere guadagnandoci. I pedoni e i re non contano.</p><div class="row"><button class="btn main" onClick={done}>{sel.length ? 'Controlla' : 'Non ne vedo'}</button><Quit /></div></>
@@ -172,9 +141,9 @@ function Eye() {
 function Finish({ which }: { which: string }) {
   const b = BASICS.find((x) => x.id === which), [k, setK] = useState(0);
   const fen = useMemo(() => (b ? basicFen(b.pieces) : ''), [which, k]);
-  if (b) return <PlayOut fen={fen} me="w" level="perfetto" title={b.name} intro={b.tip} exits={<><button class="btn" onClick={() => setK(k + 1)}>Nuova posizione</button><Quit /></>} />;
+  if (b) return <PlayOut fen={fen} me="w" level="perfetto" title={b.name} intro={b.tip} exits={<><button class="btn" onClick={() => setK(k + 1)}>Nuova posizione</button><Quit to="impara" /></>} />;
   const u = unfinished(items.value).find((x) => x.ref.game === which);
-  if (!u) return <Empty title="Posizione non trovata"><Quit /></Empty>;
+  if (!u) return <Empty title="Posizione non trovata"><Quit to="impara" /></Empty>;
   return <PlayOut fen={u.fen} me={u.me} level="umano" title={`Chiudi contro ${u.foe}`} intro={`Mossa ${u.no}: qui stavi vincendo, ma la partita è scappata. Portala al matto. Se sei avanti, cambia i pezzi e non avere fretta.`}
-    exits={<><button class="btn" onClick={() => go(`partita/${u.ref.game}/${u.ref.ply}`)}>Rivedi la partita</button><Quit /></>} />;
+    exits={<><button class="btn" onClick={() => go(`partita/${u.ref.game}/${u.ref.ply}`)}>Rivedi la partita</button><Quit to="impara" /></>} />;
 }
