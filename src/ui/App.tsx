@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { inClaude } from '../platform';
 import { batch, bundle, dueNow, eraseAll, go, mine, nick, pack, ready, route, say, sound, stopBatch, theme, toast, unpackAll } from '../store';
+import { fresh } from '../update';
 import { VoiceSettings } from './Cast';
 import { Icon } from './bits';
 import { Games } from './Games';
@@ -44,6 +45,7 @@ export function App() {
         {batch.value && <div class="batch"><i style={{ width: (batch.value.done / batch.value.total) * 100 + '%' }} /><span>Analizzo {batch.value.done + 1} di {batch.value.total}. Puoi continuare a usare tutto.</span><button onClick={stopBatch}>Ferma</button></div>}
         <main>{page}</main>
       </div>
+      {fresh.value && !toast.value && <div class="toast" role="status"><span>C'è una versione nuova.</span><button onClick={() => location.reload()}>Aggiorna</button></div>}
       {toast.value && <div class={'toast' + (toast.value.bad ? ' bad' : '')} role="status"><span>{toast.value.text}</span><button aria-label="Chiudi" onClick={() => (toast.value = null)}>×</button></div>}
     </div>
   );

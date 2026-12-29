@@ -8,7 +8,9 @@ Rivede le tue partite di scacchi e ti spiega **perché** una mossa era sbagliata
 
 ## Usarlo
 
-Scarica [`release/Secondo.html`](release/Secondo.html) e aprilo con doppio clic. Non c'è niente da installare: il motore è dentro il file.
+Aprilo qui: **https://saleemiasim98.github.io/test/**. Si aggiorna da solo a ogni modifica su `main`, e dal menu di Chrome si può installare come app, sul computer e sul telefono.
+
+Per usarlo senza sito c'è [`release/Secondo.html`](release/Secondo.html): un file solo, si apre con doppio clic.
 
 Inserisci il tuo nickname di chess.com, oppure incolla un PGN.
 
@@ -52,7 +54,7 @@ Codice GPL-3.0, come [Stockfish.js](https://github.com/nmrugg/stockfish.js), il 
 
 ## Metterlo online
 
-Il sito pronto è in `docs/`. Su GitHub: *Settings → Pages → Deploy from a branch → main → /docs → Save*. Da Chrome su Android si può poi installare come app: compare nel menu *Condividi* di chess.com e apre direttamente la partita.
+A ogni push su `main`, `.github/workflows/sito.yml` esegue le prove, costruisce il sito e lo mette online su GitHub Pages. Se una prova fallisce resta online la versione di prima. Da Chrome su Android si può poi installare come app: compare nel menu *Condividi* di chess.com e apre direttamente la partita.
 
 ## Voci
 

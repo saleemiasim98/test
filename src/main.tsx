@@ -3,6 +3,7 @@ import './style.css';
 import { render } from 'preact';
 import { inClaude } from './platform';
 import { App } from './ui/App';
+import { watch } from './update';
 import { boot, lastSync, nick, openText, sync, analyzeMany, mine } from './store';
 
 render(<App />, document.getElementById('app')!);
@@ -16,4 +17,5 @@ boot().then(async () => {
     if (await sync()) analyzeMany(mine.value.slice(0, 10).map((g) => g.id));
   }
 });
+watch();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !inClaude) navigator.serviceWorker.register('sw.js').catch(() => {});
