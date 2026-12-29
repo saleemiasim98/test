@@ -2,8 +2,9 @@ import { signal } from '@preact/signals';
 import { breaths, CAST, delivery, line, whoFor, type Line, type Scene, type Who } from '../core/cast';
 import { spoken } from '../core/tutor';
 import { tts } from '../platform';
-import { cast, phrase, picks, rate, sound, voice } from '../store';
+import { bases, cast, moods, phrase, picks, rate, sound, voice } from '../store';
 import { forget, neural, RATE, render, warm } from '../voice/neural';
+import * as z from '../voice/zonos';
 let ctx: AudioContext | null = null;
 /** Un tocco di legno, sintetizzato: niente file audio da scaricare. */
 export function knock(kind: 'move' | 'take' | 'check' | 'good' | 'bad' = 'move') {
@@ -52,9 +53,10 @@ export function browserVoice(who: Who): SpeechSynthesisVoice | undefined {
   return voices.find((v) => v.name === picks.value[who]) ?? CAST[who].natural.map((n) => voices.find((v) => v.name.includes(n))).find(Boolean) ?? voices[0];
 }
 
-/** Da dove esce la voce in questo momento. Le naturali del browser vincono sempre. */
-export const source = (): 'claude' | 'neural' | 'browser' | null => (natural.value.length ? 'browser' : tts.value ? 'claude' : neural.value.s === 'ready' ? 'neural' : null);
+/** Da dove esce la voce in questo momento: quelle scaricate per la scheda video, poi le naturali del browser. */
+export const source = (): 'zonos' | 'claude' | 'neural' | 'browser' | null => (z.zonos.value.s === 'ready' ? 'zonos' : natural.value.length ? 'browser' : tts.value ? 'claude' : neural.value.s === 'ready' ? 'neural' : null);
 export const canTalk = () => source() !== null;
+const how = (): z.How => ({ rate: +rate.value, mood: (w) => moods.value[w], base: (w) => bases.value[w] });
 
 let playing: AudioBufferSourceNode | null = null;
 export const hush = () => {
@@ -120,10 +122,11 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
       signal.addEventListener('abort', stop, { once: true });
       talking.value = l.by;
       try { await t.speak(spoken(l.text).slice(0, 1990), { rate: Math.max(0.9, Math.min(1.3, d.speed)), voice: CAST[l.by].tone }); } catch { if (!signal.aborted) await read(l.text, signal); } finally { signal.removeEventListener('abort', stop); }
-    } else if (from === 'neural') {
-      signal.addEventListener('abort', forget, { once: true });
+    } else if (from === 'neural' || from === 'zonos') {
+      const drop = from === 'zonos' ? z.forget : forget;
+      signal.addEventListener('abort', drop, { once: true });
       const off = new Promise<null>((ok) => signal.addEventListener('abort', () => ok(null), { once: true }));
-      for (const p of render(l, +rate.value)) {
+      for (const p of from === 'zonos' ? z.render(l, how()) : render(l, +rate.value)) {
         const w = await Promise.race([p, off]);
         if (signal.aborted) break;
         if (!w) { await wait(900, signal); continue; }
@@ -131,7 +134,7 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
         await play(w, signal);
         await wait(d.gap, signal);
       }
-      signal.removeEventListener('abort', forget);
+      signal.removeEventListener('abort', drop);
     } else {
       const v = browserVoice(l.by)!;
       talking.value = l.by;
@@ -163,4 +166,8 @@ export async function utter(l: Line, signal: AbortSignal): Promise<void> {
 export const stage = (scene: Scene, text: string): Line => line(cast.value, scene, text, phrase);
 /** Come sopra ma senza aggiunte: per i testi che devono restare quelli. */
 export const speak = (text: string, signal: AbortSignal, scene: Scene = 'chat') => utter({ by: whoFor(cast.value, scene), scene, text }, signal);
-export const prepare = (ls: Line[]) => { if (voice.value === 'on' && source() === 'neural') warm(ls, +rate.value); };
+export const prepare = (ls: Line[]) => {
+  if (voice.value !== 'on') return;
+  if (source() === 'zonos') z.warm(ls, how());
+  if (source() === 'neural') warm(ls, +rate.value);
+};

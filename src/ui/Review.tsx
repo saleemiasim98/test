@@ -11,8 +11,7 @@ import { bag, habitLine, intro, quiz, react, type Ctx, type Quiz } from '../core
 import { annotated, CLS, evText, HABIT, headline, keyMoments, note, story, walk, type Demo, type Shape } from '../core/words';
 import { inClaude } from '../platform';
 import { analyses, arrows, askFirst, assign, cast, ensure, failed, games, go, grade, hold, homework, items, job, keysFor, mine, phrase, profileNow, ready, reply, say as toast, talk, voice } from '../store';
-import { neural } from '../voice/neural';
-import { canTalk, hush, knock, knockSan, prepare, stage as cue, unlock, utter } from './audio';
+import { canTalk, hush, knock, knockSan, prepare, source, stage as cue, unlock, utter } from './audio';
 import { Board } from './Board';
 import { Avatar, rouse, Voices } from './Cast';
 import { ChatBar, Handoff, useChat } from './Chat';
@@ -134,8 +133,8 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
   const spoken = lineOf(say), base = [s0(say.head), ...say.text, say.loud ? say.habit : ''].filter(Boolean).join(' '), aside = spoken.text.length > base.length ? spoken.text.slice(0, spoken.text.length - base.length).trim() : '';
   const wants = voice.value === 'on' && (talk.value === 'all' || say.key), live = !moving && !asked && !sheet && !(tab === 'lab' && !demo && !node);
 
-  useEffect(rouse, [voice.value]);
-  const armed = neural.value.s === 'ready';
+  useEffect(() => void rouse(), [voice.value]);
+  const src = source(), armed = src === 'neural' || src === 'zonos';
   useEffect(() => { hold.value = armed && part === 'walk'; return () => { hold.value = false; }; }, [armed, part]);
   useEffect(() => {
     if (!live) return;

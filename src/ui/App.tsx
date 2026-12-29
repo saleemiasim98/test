@@ -75,7 +75,7 @@ function Info() {
       <h2>Come funziona</h2>
       <p>Le valutazioni sono di Stockfish 19, che gira qui dentro. Le spiegazioni sono calcolate sulla posizione: chi attacca chi, chi riprende, quali linee si aprono. La precisione usa la formula pubblica di Lichess, quindi può differire di qualche punto da quella di chess.com.</p>
       <p>Usami solo a partita finita: durante il gioco sarebbe un aiuto esterno, vietato dal regolamento.</p>
-      <p class="soft">Stockfish e Stockfish.js: GPL-3.0. Voci: Supertonic 3 di Supertone, licenza Open RAIL-M, eseguite con ONNX Runtime. Pezzi: Merida di Armando Hernandez Marroquin e classici di Colin M.L. Burnett. Problemi e nomi delle aperture dalle raccolte libere di Lichess. Caratteri Bodoni Moda e Hanken Grotesk, licenza OFL. Secondo non è collegato a chess.com.</p>
+      <p class="soft">Stockfish e Stockfish.js: GPL-3.0. Voci: ZONOS3-Mini di Zyphra (pesi Apache 2.0, codice MIT); dove la scheda video non basta, Supertonic 3 di Supertone (Open RAIL-M) con ONNX Runtime. Pezzi: Merida di Armando Hernandez Marroquin e classici di Colin M.L. Burnett. Problemi e nomi delle aperture dalle raccolte libere di Lichess. Caratteri Bodoni Moda e Hanken Grotesk, licenza OFL. Secondo non è collegato a chess.com.</p>
     </div>
   );
 }

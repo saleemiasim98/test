@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CAST, WHO, type Choice, type Who } from '../core/cast';
 import { inClaude } from '../platform';
-import { cast, go, picks, rate, voice } from '../store';
+import type { Mood } from '../core/voices';
+import { RECIPES } from '../core/voices';
+import { bases, cast, go, moods, picks, rate, voice } from '../store';
+import { BASES } from '../voice/bases';
 import { ARCHIVE } from '../voice/files';
 import { cancel, neural, remove, TOTAL, unpack, wake } from '../voice/neural';
+import * as z from '../voice/zonos';
 import { browserVoice, hush, natural, source, talking, unlock, utter } from './audio';
 import { Bar } from './bits';
 
@@ -20,33 +24,49 @@ const ART: Record<Who, { bg: string; art: preact.JSX.Element }> = {
 /** Il volto di un personaggio. Quando parla muove la bocca. */
 export function Avatar({ who, small }: { who: Who; small?: boolean }) {
   const a = ART[who];
-  return <span class={'av' + (small ? ' small' : '') + (talking.value === who ? ' on' : '') + (source() === 'neural' ? '' : ' loop')} style={{ background: a.bg }}><svg viewBox="0 0 64 64" aria-hidden="true">{a.art}</svg></span>;
+  return <span class={'av' + (small ? ' small' : '') + (talking.value === who ? ' on' : '') + (['neural', 'zonos'].includes(source() ?? '') ? '' : ' loop')} style={{ background: a.bg }}><svg viewBox="0 0 64 64" aria-hidden="true">{a.art}</svg></span>;
 }
 
 /** Se le voci sono già state scaricate le sveglia, senza chiedere niente alla rete. */
-export const rouse = () => { if (!inClaude && voice.value === 'on') void wake(false); };
+export const rouse = async () => {
+  if (inClaude || voice.value !== 'on') return;
+  await z.wake(false);
+  if (['none', 'error'].includes(z.zonos.value.s)) void wake(false);
+};
 const mb = (n: number) => Math.round(n / 1e6);
-/** Le voci buone ci sono già, ma solo in Edge. */
-export const BetterInEdge = () => (
-  <div class="offer"><b>Le voci più naturali sono in Microsoft Edge</b><p>Sono gratis, in italiano, e non c’è niente da scaricare. {inClaude ? 'Apri questa pagina in Edge.' : location.protocol === 'file:' ? 'Clic destro su Secondo.html, «Apri con», Microsoft Edge.' : 'Apri questo indirizzo in Edge.'}</p>{!inClaude && <button class="link" onClick={() => go('info/dati')}>Porta di là anche i tuoi progressi</button>}</div>
-);
-/** Scaricare le voci, o dire a che punto sono. Dentro Claude non serve: la voce la mette lui. */
+/** In Edge ci sono voci discrete senza scaricare niente: la via più leggera. */
+const Edge = () => <p class="soft">Se non vuoi scaricare niente, Microsoft Edge ha già delle voci italiane gratis: {inClaude ? 'apri questa pagina lì' : location.protocol === 'file:' ? 'clic destro su Secondo.html, «Apri con», Microsoft Edge' : 'apri questo indirizzo lì'}.{!inClaude && <> <button class="link" onClick={() => go('info/dati')}>Porta di là anche i tuoi progressi</button></>}</p>;
+/** Scaricare le voci, o dire a che punto sono. Dentro Claude non si può: la voce la mette lui. */
 export function Voices() {
+  const n = z.zonos.value;
+  if (inClaude) return natural.value.length ? null : <div class="offer"><b>Le voci nuove sono nel file Secondo.html</b><p>Qui dentro Claude non lascia scaricare niente, quindi parlo con la voce sua. Apri il file sul computer e troverai quelle dei personaggi.</p></div>;
+  if (n.s === 'ready') return <p class="soft">Le voci girano sulla tua scheda video, senza connessione. <button class="link" onClick={z.remove}>Toglile e libera {mb(z.WEIGHT)} MB</button></p>;
+  if (n.s === 'wake') return <p>Sveglio la compagnia. Ci vuole qualche secondo…</p>;
+  if (n.s === 'get') return <div class="fetch"><p>Scarico le voci: {mb(n.got)} di {mb(z.WEIGHT)} MB. Puoi usare tutto il resto intanto, ma lascia aperta questa pagina.</p><Bar v={(n.got / z.WEIGHT) * 100} /><button class="btn" onClick={z.cancel}>Ferma</button></div>;
+  if (z.able.value === false) return <Small />;
+  return (
+    <div class="offer">
+      {n.s === 'error' ? <p><b>{n.why}</b> Quello che è già arrivato non si riscarica.</p> : <><b>Dai una voce vera ai personaggi</b><p>Si scaricano una volta sola ({mb(z.WEIGHT)} MB), sono gratis e restano sul tuo computer. Ognuno ha già la sua, regolata.</p></>}
+      <button class="btn main" onClick={() => (unlock(), void z.wake(true))}>{n.s === 'error' ? 'Riprova' : 'Scarica le voci'}</button>
+      {!natural.value.length && <Edge />}
+    </div>
+  );
+}
+/** Dove la scheda video non basta: le voci piccole, che girano sul processore. */
+function Small() {
   const n = neural.value, pick = useRef<HTMLInputElement>(null);
   if (natural.value.length) return null;
-  if (inClaude) return <BetterInEdge />;
-  if (n.s === 'ready') return <div class="fetch"><BetterInEdge /><p class="soft">Per ora uso le voci scaricate su questo dispositivo. <button class="link" onClick={remove}>Toglile e libera {mb(TOTAL)} MB</button></p></div>;
+  if (n.s === 'ready') return <p class="soft">Uso le voci piccole scaricate su questo dispositivo. <button class="link" onClick={remove}>Toglile e libera {mb(TOTAL)} MB</button></p>;
   if (n.s === 'wake') return <p>Sveglio la compagnia…</p>;
   if (n.s === 'open') return <div class="fetch"><p>Apro l'archivio. Ci vuole meno di un minuto.</p><Bar v={n.part * 100} /></div>;
   if (n.s === 'get') return <div class="fetch"><p>Scarico le voci: {mb(n.got)} di {mb(TOTAL)} MB. Puoi usare tutto il resto intanto.</p><Bar v={(n.got / TOTAL) * 100} /><button class="btn" onClick={cancel}>Ferma</button></div>;
   return (
-    <div class="fetch">
-      {n.s === 'error' ? <p><b>{n.why}</b> Riprova, quello che è già arrivato non si riscarica.</p> : <BetterInEdge />}
-      <details open={n.s === 'error'}><summary>Oppure resta in questo browser</summary><div class="fetch"><p>Si possono scaricare voci che girano sul dispositivo ({mb(TOTAL)} MB). Sono meno naturali di quelle di Edge.</p>
-      <div class="row"><button class="btn" onClick={() => (unlock(), wake(true))}>{n.s === 'error' ? 'Riprova' : 'Scarica le voci'}</button></div>
+    <div class="offer">
+      {n.s === 'error' ? <p><b>{n.why}</b> Riprova, quello che è già arrivato non si riscarica.</p> : <><b>Qui posso usare solo le voci piccole</b><p>Quelle migliori hanno bisogno di una scheda video che questo browser non mette a disposizione. Queste pesano {mb(TOTAL)} MB e sono meno naturali.</p></>}
+      <button class="btn" onClick={() => (unlock(), wake(true))}>{n.s === 'error' ? 'Riprova' : 'Scarica le voci'}</button>
       {n.s === 'error' && <p class="soft">Se non va nemmeno così, fallo a mano: <a class="link" href={ARCHIVE}>scarica questo archivio</a> (129 MB) e poi <button class="link" onClick={() => pick.current?.click()}>sceglilo qui</button>, senza aprirlo.</p>}
       <input ref={pick} type="file" accept=".bz2,.tar,application/x-bzip2" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) unpack(f); }} />
-      </div></details>
+      <Edge />
     </div>
   );
 }
@@ -54,7 +74,7 @@ export function Voices() {
 /** Scegliere con chi fare lezione, ascoltandoli. */
 export function CastPicker() {
   const ctl = useRef<AbortController | null>(null), [busy, setBusy] = useState<Who | null>(null);
-  useEffect(() => (rouse(), () => (ctl.current?.abort(), hush())), []);
+  useEffect(() => (void rouse(), () => (ctl.current?.abort(), hush())), []);
   const hear = async (w: Who) => {
     unlock();
     ctl.current?.abort();
@@ -64,18 +84,29 @@ export function CastPicker() {
     await utter({ by: w, scene: 'chat', text: CAST[w].sample }, c.signal);
     if (ctl.current === c) setBusy(null);
   };
-  const can = voice.value === 'on' && source() !== null;
+  const from = source(), can = voice.value === 'on' && from !== null;
   const Card = ({ k, name, bio }: { k: Choice; name: string; bio: string }) => (
     <li class={cast.value === k ? 'sel' : ''}>
       <button aria-pressed={cast.value === k} onClick={() => { cast.value = k; if (k !== 'tutti' && can) hear(k); }}>
         {k === 'tutti' ? <span class="trio">{(['bruma', 'viola', 'pepe'] as Who[]).map((w) => <Avatar key={w} who={w} small />)}</span> : <Avatar who={k} />}
         <span><b>{name}</b><small>{bio}</small></span>
       </button>
-      {k !== 'tutti' && can && <button class="btn" aria-label={'Ascolta ' + name} onClick={() => hear(k)}>{busy === k && talking.value !== k ? 'Arriva…' : 'Ascolta'}</button>}
-      {k !== 'tutti' && natural.value.length > 1 && <select aria-label={'Voce di ' + name} value={browserVoice(k)?.name} onChange={(e) => { picks.value = { ...picks.value, [k]: e.currentTarget.value }; hear(k); }}>
+      {k !== 'tutti' && can && <div class="tune">
+      <button class="btn" aria-label={'Ascolta ' + name} onClick={() => hear(k)}>{busy === k && talking.value !== k ? 'Arriva…' : 'Ascolta'}</button>
+      {from === 'zonos' && <>
+        <select aria-label={'Tono di ' + name} value={moods.value[k] ?? 'giusta'} onChange={(e) => { moods.value = { ...moods.value, [k]: e.currentTarget.value as Mood }; hear(k); }}>
+          <option value="calma">Più calmo</option><option value="giusta">Tono normale</option><option value="vivace">Più vivace</option>
+        </select>
+        <select aria-label={'Voce di ' + name} value={bases.value[k] ?? RECIPES[k].base} onChange={(e) => { bases.value = { ...bases.value, [k]: e.currentTarget.value }; hear(k); }}>
+          <optgroup label="Italiane">{BASES.filter((v) => v.it).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+          <optgroup label="Straniere, forse con accento">{BASES.filter((v) => !v.it).map((v) => <option key={v.id} value={v.id}>{v.name}, {v.what}</option>)}</optgroup>
+        </select>
+      </>}
+      {from === 'browser' && natural.value.length > 1 && <select aria-label={'Voce di ' + name} value={browserVoice(k)?.name} onChange={(e) => { picks.value = { ...picks.value, [k]: e.currentTarget.value }; hear(k); }}>
         <optgroup label="Italiane">{natural.value.filter((v) => v.it).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
         {natural.value.some((v) => !v.it) && <optgroup label="Straniere, con accento">{natural.value.filter((v) => !v.it).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>}
       </select>}
+      </div>}
     </li>
   );
   return (
@@ -89,8 +120,8 @@ export function CastPicker() {
 export function VoiceSettings() {
   return (
     <div class="voice">
-      <CastPicker />
       <Voices />
+      <CastPicker />
       {source() === 'browser' && <p class="soft">Uso le voci naturali di questo browser. Serve la connessione. Per ogni personaggio puoi scegliere quella che preferisci.</p>}
       <label>Velocità<input type="range" min="0.8" max="1.4" step="0.05" value={rate.value} onInput={(e) => (rate.value = e.currentTarget.value)} /></label>
       <div class="row"><button class="btn" aria-pressed={voice.value === 'on'} onClick={() => ((voice.value = voice.value === 'on' ? 'off' : 'on'), hush())}>{voice.value === 'on' ? 'Spegni la voce' : 'Accendi la voce'}</button></div>

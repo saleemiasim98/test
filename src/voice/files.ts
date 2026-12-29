@@ -4,7 +4,7 @@ const A = 'https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-
 const B = 'https://huggingface.co/TugayGul/tts/resolve/main/';
 /** Lo stesso contenuto in un solo archivio, da scaricare a mano se il browser non riesce. */
 export const ARCHIVE = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2';
-export type VoiceFile = { id: string; name: string; size: number; sha: string; from: string[] };
+import type { VoiceFile } from './shelf';
 const m = (id: string, name: string, size: number, sha: string, dir: string): VoiceFile => ({ id, name, size, sha, from: [A + name, B + dir + name] });
 export const FILES: VoiceFile[] = [
   m('index', 'unicode_indexer.bin', 262144, '8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30', 'sherpa/'),

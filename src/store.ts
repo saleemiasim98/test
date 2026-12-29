@@ -1,6 +1,7 @@
 import { computed, effect, signal } from '@preact/signals';
 import * as db from './core/db';
 import type { Choice, Who } from './core/cast';
+import type { Mood } from './core/voices';
 import { inClaude } from './platform';
 import { download, readShare } from './core/chesscom';
 import { analyze, gameFromPgn, moverOf, splitPgns, upgrade, VERSION, type Analysis, type Game, type Quality, type Tag } from './core/game';
@@ -28,9 +29,16 @@ export const sound = saved<'on' | 'off'>('sound', 'on');
 export const voice = saved<'on' | 'off'>('voice', 'on');
 export const cast = saved<Choice>('cast', 'tutti');
 export const rate = saved<string>('rate', '1.05');
+const kept = <T,>(k: string) => {
+  const s = signal<Partial<Record<Who, T>>>((() => { try { return JSON.parse(ls.get(k, '{}')); } catch { return {}; } })());
+  effect(() => ls.set(k, JSON.stringify(s.value)));
+  return s;
+};
 /** La voce naturale scelta per ogni personaggio, se diversa da quella proposta. */
-export const picks = signal<Partial<Record<Who, string>>>((() => { try { return JSON.parse(ls.get('picks', '{}')); } catch { return {}; } })());
-effect(() => ls.set('picks', JSON.stringify(picks.value)));
+export const picks = kept<string>('picks');
+/** Le stesse scelte per le voci scaricate: da quale voce partire, e se la si vuole più calma o più vivace. */
+export const bases = kept<string>('voci');
+export const moods = kept<Mood>('tono');
 /** Revisione: quando parla, se ti fa provare prima di dirti l'errore, di chi mostra i momenti chiave, se il motore risponde da solo nelle prove. */
 export const talk = saved<'all' | 'key'>('talk', 'all');
 export const askFirst = saved<'on' | 'off'>('askFirst', 'off');
