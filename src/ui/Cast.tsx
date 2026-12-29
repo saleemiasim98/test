@@ -20,7 +20,7 @@ const Edge = () => <p class="soft">{able.value === false ? 'Microsoft Edge' : 'S
 /** Scaricare le voci, o dire a che punto sono. Dentro Claude non si può: la voce la mette lui. */
 export function Voices() {
   const n = zonos.value;
-  if (inClaude) return <div class="offer"><b>Le voci migliori sono nel file Secondo.html</b><p>Qui dentro Claude non lascia scaricare niente, quindi parlo con la voce sua. Apri il file sul computer per sentire quelle vere.</p></div>;
+  if (inClaude) return <div class="offer"><b>Le voci migliori sono sul sito</b><p>Qui dentro Claude non lascia scaricare niente, quindi parlo con la voce sua. Per sentire quelle vere apri <a class="link" href="https://saleemiasim98.github.io/test/" target="_blank" rel="noopener">saleemiasim98.github.io/test</a>.</p></div>;
   if (n.s === 'ready') return <p class="soft">La voce gira sul tuo computer, senza connessione. <button class="link" onClick={remove}>Toglila e libera {mb(WEIGHT)} MB</button></p>;
   if (n.s === 'wake') return <p>Preparo la voce. Ci vuole qualche secondo…</p>;
   if (n.s === 'get') return <div class="fetch"><p>Scarico la voce: {mb(n.got)} di {mb(WEIGHT)} MB. Puoi usare tutto il resto intanto, ma lascia aperta questa pagina.</p><Bar v={(n.got / WEIGHT) * 100} /><button class="btn" onClick={cancel}>Ferma</button></div>;

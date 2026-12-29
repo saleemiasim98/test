@@ -58,7 +58,7 @@ export function Welcome() {
           <label for="nick">Il tuo nickname di chess.com</label>
           <div><input id="nick" value={n} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => setN(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && start()} /><button class="btn main" disabled={!!syncing.value} onClick={start}>{syncing.value ? 'Scarico…' : 'Scarica le partite'}</button></div>
           <small>Legge solo le partite pubbliche già finite. Niente password, e tutto resta su questo dispositivo.</small>
-          {inPreview && <p class="ask">Questa è un'anteprima, e qui chess.com può essere bloccato. <strong>Scarica il file e aprilo nel browser con doppio clic.</strong></p>}
+          {inPreview && <p class="ask">Questa è un'anteprima, e qui chess.com può essere bloccato. <strong>Apri saleemiasim98.github.io/test nel browser.</strong></p>}
         </div>}
         <Paste open={!inClaude} />
         <p class="row"><button class="link" onClick={() => openText(OPERA)}>Prova con la partita più famosa della storia</button><button class="link" onClick={() => go('gioca')}>Oppure gioca subito</button></p>
