@@ -9,6 +9,8 @@ type Tts = { speak: (t: { text: string; voice?: string }[] | string, o?: { rate?
 type Dictation = { start: () => Promise<void>; stop: () => Promise<void>; onPartial: (f: (x: { text: string }) => void) => void; onFinal: (f: (x: { text: string }) => void) => void; onState: (f: (x: { state: string }) => void) => void };
 const host = (globalThis as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
 
+/** L'indirizzo del sito. */
+export const SITE = 'https://saleemiasim98.github.io/secondo/';
 export const inClaude = typeof host?.use === 'function';
 export const brain = signal<Sample | null>(null);
 export const tts = signal<Tts | null>(null);
