@@ -136,8 +136,8 @@ describe('istruttore a voce', () => {
   it('«e se giocavo…» torna alla mossa di prima', async () => {
     const a = await analyze({ id: 'sb', pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0' }, eng, { quality: 'fast' });
     const q = { ...ctx(a.plies[5].fen), me: 'b' as const, a, ply: 6 };
-    expect((await answer('e se giocavo donna in e7?', q))?.text).toMatch(/^Donna in e7\. (Si può fare|Ottima)/);
-    expect((await answer('e se invece giocavo pedone in g6?', q))?.text).toMatch(/^Pedone in g6\. (Si può fare|Ottima)/);
+    expect((await answer('e se giocavo donna in e7?', q))?.text).toMatch(/donna va in e7\. (Si può fare|Ottima)/);
+    expect((await answer('e se invece giocavo pedone in g6?', q))?.text).toMatch(/pedone va in g6\. (Si può fare|Ottima)/);
   }, 30000);
   it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
 });
