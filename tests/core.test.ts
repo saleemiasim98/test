@@ -145,7 +145,7 @@ describe('istruttore a voce', () => {
     const r = await answer('ma il cavallo non difendeva?', q);
     expect(r?.text).toBe('No: il cavallo in f6 non arriva in f7, e il problema è lì. La attaccano la sua donna in h5 e il suo alfiere in c4, e tu la difendi solo con il re in e8. La sua donna prende il tuo pedone in f7: matto!');
     expect(r?.shapes?.length).toBe(3);
-    expect(about('ma quindi il cavallo in f6 non va mai bene?', q)?.text).toMatch(/g6/);
+    expect(about('ma quindi il cavallo in f6 non va mai bene?', q)?.text).toMatch(/cavallo va in f6/);
     expect(about('che fame', q)).toBeNull();
   }, 30000);
   it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
