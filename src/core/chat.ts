@@ -2,7 +2,7 @@
 import { Chess } from 'chess.js';
 import { attackers, colorOf, hanging, inCheck, kingSq, other, parseBoard, sqIdx, sqName, turnOf, type Color } from './board';
 import type { Analyst } from './engine';
-import { analyze, forSide, meritOf, moveNo, moverOf, sanOf, winPct, type Analysis, type Game } from './game';
+import { analyze, fenAt, forSide, meritOf, moveNo, moverOf, sanOf, winPct, type Analysis, type Game } from './game';
 import { KNOW, type Card } from '../data/know';
 import { light, pc, type Habit, type Mood, type Profile, type Snapshot } from './coach';
 import { planFor } from './openings';
@@ -150,11 +150,17 @@ export async function answer(q: string, x: ChatCtx): Promise<Answer | null> {
     if (x.quiz) return { text: x.quiz };
     return prey.length ? { text: `Sì: ${prey.slice(0, 3).map((h) => `${il(h.piece)} in ${sqName(h.sq)}, con ${il(b[h.by])}`).join('; ')}.`, shapes: prey.map((h) => ({ from: h.by, to: h.sq, kind: 'good' as const })) } : { text: 'No, in questo momento tutti i suoi pezzi sono difesi o fuori portata.' };
   }
-  const mv = turn && !/posso arrocc|perche.*arrocc/.test(t) && /(se|e se|provo|giocassi|gioco|muovo|metto|sposto|prendo|mangio|perche non|va bene|era meglio)/.test(t) ? readMove(x.fen, q) : null;
+  const asks = !/posso arrocc|perche.*arrocc/.test(t) && /(se|e se|provo|giocassi|giocav|gioco|invece|muovo|metto|sposto|prendo|mangio|perche non|va bene|era meglio)/.test(t);
+  let at = x.fen, mv = asks ? readMove(at, q) : null;
+  // «e se giocavo…»: parla della mossa che ha appena fatto, quindi si torna a prima
+  if (asks && x.a && x.ply > 0 && moverOf(x.a, x.ply - 1) === x.me && (!mv || /\b\w+avo\b|\b\w+evo\b|avessi|avrei|era meglio|invece/.test(t))) {
+    const f = fenAt(x.a, x.ply - 1), m = readMove(f, q);
+    if (m) ((mv = m), (at = f));
+  }
   if (mv) {
     if (x.quiz) return { text: 'Non te lo dico a parole: giocala sulla scacchiera e vediamo cosa succede.' };
-    const san = sanOf(x.fen, mv), r = await analyze({ id: 'chat', pgn: `[FEN "${x.fen}"]\n1. ${san}` }, x.eng, { quality: 'fast' }), n = note(r, 1, x.me), bad = r.plies[0].loss > 5;
-    return { text: `${sayMove(x.fen, mv, x.me)}. ${bad ? 'No, non va.' : r.plies[0].cls === 'best' ? 'Ottima.' : 'Si può fare.'} ${n.text.join(' ').replace(': guarda la sequenza', '')}`, shapes: n.shapes.length ? n.shapes : [arrow(mv, bad ? 'bad' : 'good')], line: bad ? [mv, ...(r.plies[0].lines[0]?.pv.slice(0, 3) ?? [])] : undefined };
+    const san = sanOf(at, mv), r = await analyze({ id: 'chat', pgn: `[FEN "${at}"]\n1. ${san}` }, x.eng, { quality: 'fast' }), n = note(r, 1, x.me), bad = r.plies[0].loss > 5;
+    return { text: `${sayMove(at, mv, x.me)}. ${bad ? 'No, non va.' : r.plies[0].cls === 'best' ? 'Ottima.' : 'Si può fare.'} ${n.text.join(' ').replace(': guarda la sequenza', '')}`, shapes: n.shapes.length ? n.shapes : [arrow(mv, bad ? 'bad' : 'good')], line: bad ? [mv, ...(r.plies[0].lines[0]?.pv.slice(0, 3) ?? [])] : undefined };
   }
   if (/(cosa|che) (devo |dovrei |potrei |si |mi conviene )?(fare|faccio|gioco|giocare|gioca|muovo|muovere|consigli)|mossa (migliore|giusta)|giocherest|farest|miglior(e)? mossa|suggeri|aiuto|aiutami/.test(t)) {
     if (x.quiz) return { text: `Ti do un indizio, non la soluzione. ${x.quiz}` };

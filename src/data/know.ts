@@ -49,7 +49,7 @@ export const KNOW: Card[] = [
   { id: 'forte', ask: 'Chi è il più forte di sempre?', q: /(piu forte|migliore|piu bravo|campione).*(sempre|mondo|storia|giocator)|carlsen|kasparov|bobby fischer/, text: 'I nomi sono sempre quelli: Magnus Carlsen, Garry Kasparov e Bobby Fischer. Carlsen ha raggiunto il punteggio più alto di tutti, 2882. Kasparov è rimasto in cima per quasi vent’anni. Fischer ha vinto il mondiale nel 1972 quasi da solo contro tutta la scuola sovietica. Io, per come gioca, scelgo Carlsen.' },
   { id: 'curiosita', ask: 'Raccontami una curiosità', q: /curiosit|raccontami (qualcosa|una cosa|una storia)|aneddot|sapevi|fatto strano/, text: [
     'Dopo la prima mossa di tutti e due le posizioni possibili sono già quattrocento. Dopo tre mosse a testa sono milioni. Per questo nessuno, nemmeno il computer, ha mai risolto gli scacchi.',
-    'La donna una volta era il pezzo più debole: si muoveva di una casa sola in diagonale. È diventata così forte solo alla fine del Quattrocento, e all’inizio chiamavano quel gioco nuovo «scacchi della donna impazzita».',
+    'La donna una volta era il pezzo più debole: si muoveva di una casa sola in diagonale. È diventata così forte solo alla fine del Quattrocento, e in Italia quel gioco nuovo lo chiamavano «scacchi alla rabiosa».',
     'Nel Settecento girava l’Europa un automa che giocava a scacchi, il Turco, e batteva quasi tutti. Dentro c’era nascosto un uomo, un maestro vero.',
     'La parola scacco matto viene dal persiano «shah mat»: il re è senza scampo.',
     'La partita più lunga giocata in un torneo è durata 269 mosse, più di venti ore, ed è finita patta. Era Nikolić contro Arsović, a Belgrado nel 1989.',
