@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sqIdx } from '../core/board';
-import { answer, facts, general, handoff, honest, near, notes, PERSONA, SMALL, type ChatCtx } from '../core/chat';
+import { about, answer, facts, general, handoff, honest, near, notes, PERSONA, SMALL, type ChatCtx } from '../core/chat';
 import { mind, think, wonder } from '../brain/local';
 import { getLive } from '../core/engine';
 import { analyze } from '../core/game';
@@ -34,7 +34,7 @@ export function useChat(here: () => Here, hands: Hands, log0?: { log: Bubble[]; 
     try {
       const put = (t: string) => set((l) => [...l.slice(0, -1), { who: 'coach', text: t }]);
       // prima quello che si sa di sicuro: la posizione col motore, poi le schede. Una domanda lunga va a chi sa chiacchierare, se c'è.
-      const talker = !!brain.value || mind.value.s === 'ready', known = (x.free ? null : await answer(q, x)) ?? (talker && (brain.value || q.length > 90) ? null : general(q, x));
+      const talker = !!brain.value || mind.value.s === 'ready', known = (x.free ? null : await answer(q, x)) ?? (talker && (brain.value || q.length > 90) ? null : general(q, x)) ?? (brain.value ? null : about(q, x));
       if (c.signal.aborted) return;
       if (known) {
         text = known.text;

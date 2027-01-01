@@ -8,7 +8,7 @@ import { BASICS, basicFen, compare, ilPc, light, mood, type Item } from '../src/
 import { badHabits, spots } from '../src/core/home';
 import { analyze, causeOf, gameFromPgn, humanMove, parsePgn, splitPgns, type Game } from '../src/core/game';
 import { openingAt } from '../src/core/openings';
-import { answer, readMove } from '../src/core/chat';
+import { about, answer, readMove } from '../src/core/chat';
 import { quiz, spoken } from '../src/core/tutor';
 import { headline, itSan, note, quiet, sayMove, walk } from '../src/core/words';
 import { inWords } from '../src/core/names';
@@ -138,6 +138,15 @@ describe('istruttore a voce', () => {
     const q = { ...ctx(a.plies[5].fen), me: 'b' as const, a, ply: 6 };
     expect((await answer('e se giocavo donna in e7?', q))?.text).toMatch(/donna va in e7\. (Si può fare|Ottima)/);
     expect((await answer('e se invece giocavo pedone in g6?', q))?.text).toMatch(/pedone va in g6\. (Si può fare|Ottima)/);
+  }, 30000);
+  it('«ma il cavallo non difendeva?» conta attaccanti e difensori', async () => {
+    const a = await analyze({ id: 'sb', pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0' }, eng, { quality: 'fast' }), q = { ...ctx(a.plies[5].fen), me: 'b' as const, a, ply: 6 };
+    a.plies[5].lines = [{ pv: ['h5f7'], ev: { cp: 10000, mate: 1 } }]; // qui il motore è finto: la risposta vera è il matto
+    const r = await answer('ma il cavallo non difendeva?', q);
+    expect(r?.text).toBe('No: il cavallo in f6 non arriva in f7, e il problema è lì. La attaccano la sua donna in h5 e il suo alfiere in c4, e tu la difendi solo con il re in e8. La sua donna prende il tuo pedone in f7: matto!');
+    expect(r?.shapes?.length).toBe(3);
+    expect(about('ma quindi il cavallo in f6 non va mai bene?', q)?.text).toMatch(/g6/);
+    expect(about('che fame', q)).toBeNull();
   }, 30000);
   it('le domande che non sa le lascia a Claude', async () => expect(await answer('chi era Bobby Fischer?', ctx(new Chess().fen()))).toBeNull());
 });

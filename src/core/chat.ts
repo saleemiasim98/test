@@ -150,6 +150,17 @@ export async function answer(q: string, x: ChatCtx): Promise<Answer | null> {
     if (x.quiz) return { text: x.quiz };
     return prey.length ? { text: `Sì: ${prey.slice(0, 3).map((h) => `${il(h.piece)} in ${sqName(h.sq)}, con ${il(b[h.by])}`).join('; ')}.`, shapes: prey.map((h) => ({ from: h.by, to: h.sq, kind: 'good' as const })) } : { text: 'No, in questo momento tutti i suoi pezzi sono difesi o fuori portata.' };
   }
+  // «ma il cavallo non difendeva?»: si conta chi attacca e chi difende la casa dove arriva la sua risposta migliore
+  if (!x.quiz && !myTurn && /difend|protegg|copr[ie]|difes/.test(t) && !/come (mi |si |posso )?difend/.test(t) && !chess.isGameOver()) {
+    const r = x.a && x.ply > 0 ? x.a.plies[x.ply - 1].lines[0]?.pv[0] : (await x.eng.go(x.fen, { nodes: 120000, multipv: 1 })).lines[0]?.pv[0], to = r ? sqIdx(r.slice(2, 4)) : -1;
+    if (r && b[to] && colorOf(b[to]!) === x.me) {
+      const foes = attackers(b, to, other(x.me)), mates = attackers(b, to, x.me), list = (k: number[], my: string) => k.map((s) => `${my} ${il(b[s]).replace(/^(il|lo|la|l')\s*/, '')} in ${sqName(s)}`).join(' e ');
+      const word = Object.keys(PIECES).find((p) => new RegExp(`\\b${p}\\b`).test(t)), own = word ? b.map((p, i) => (p && colorOf(p) === x.me && p.toLowerCase() === PIECES[word] ? i : -1)).filter((i) => i >= 0) : [];
+      const last = x.a && x.ply > 0 ? sqIdx(x.a.plies[x.ply - 1].uci.slice(2, 4)) : -1, one = own.includes(last) ? last : own.length === 1 ? own[0] : -1, holds = mates.includes(one);
+      const san = sanOf(x.fen, r), name = sqName(to);
+      return { text: `${one >= 0 ? (holds ? `Sì, ${il(b[one])} in ${sqName(one)} difende ${name}, ma non basta.` : `No: ${il(b[one])} in ${sqName(one)} non arriva in ${name}, e il problema è lì.`) : `Il problema è in ${name}.`} ${foes.length === 1 ? 'La attacca' : 'La attaccano'} ${list(foes, 'suo').replace(/suo (donna|torre)/g, 'la sua $1').replace(/suo /g, 'il suo ')}${mates.length ? `, e tu la difendi ${mates.length === 1 ? 'solo ' : ''}con ${mates.map((s) => `${il(b[s])} in ${sqName(s)}`).join(' e ')}` : ', e non la difende nessuno'}. ${sayMove(x.fen, r, x.me)}${san.endsWith('#') ? '' : '.'}`.replace(/!\.$/, '!'), shapes: [...foes.map((s) => ({ from: s, to, kind: 'bad' as const })), ...mates.map((s) => ({ from: s, to, kind: 'good' as const }))] };
+    }
+  }
   const asks = !/posso arrocc|perche.*arrocc/.test(t) && /(se|e se|provo|giocassi|giocav|gioco|invece|muovo|metto|sposto|prendo|mangio|perche non|va bene|era meglio)/.test(t);
   let at = x.fen, mv = asks ? readMove(at, q) : null;
   // «e se giocavo…»: parla della mossa che ha appena fatto, quindi si torna a prima
@@ -181,6 +192,12 @@ export async function answer(q: string, x: ChatCtx): Promise<Answer | null> {
 }
 const arrow = (u: string, kind: 'good' | 'bad'): Shape => ({ from: sqIdx(u.slice(0, 2)), to: sqIdx(u.slice(2, 4)), kind });
 const art = (p: string) => (il(p).startsWith("l'") ? "all'alfiere" : il(p).startsWith('la ') ? 'alla ' + il(p).slice(3) : 'al ' + il(p).slice(3));
+/** Una domanda di scacchi non riconosciuta, mentre si guarda una mossa: meglio ripetere quello che è certo su quella mossa che inventare. */
+export function about(q: string, x: ChatCtx): Answer | null {
+  if (x.free || x.quiz || !x.a || !x.ply || !/\b(cavall|alfier|torr|donna|regina|re\b|pedon|pedin|mossa|mosse|scacco|matto|pezz|casa|[a-h][1-8]\b|perche|sbagli|error|svista|meglio)/.test(plain(q))) return null;
+  const n = note(x.a, x.ply, x.me);
+  return { text: `${n.title}. ${n.text.join(' ').replace(': guarda la sequenza', '')}`, shapes: n.shapes };
+}
 /** Si può arroccare adesso? E se no, per quale delle regole. */
 function castle(fen: string, me: Color): string {
   const p = fen.split(' '), b = parseBoard(fen), row = me === 'w' ? 56 : 0, r = p[2], has = (k: string) => r.includes(me === 'w' ? k : k.toLowerCase());
