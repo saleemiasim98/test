@@ -124,7 +124,7 @@ export const syncing = signal<string | null>(null);
 export const lastSync = signal(+ls.get('sync', '0'));
 /** Dentro un'anteprima (per esempio quella di Claude) la rete è spesso bloccata. */
 export const inPreview = !inClaude && (() => { try { return window.self !== window.top; } catch { return true; } })();
-const explain = (e: unknown) => ((e as Error).message ?? String(e)) + (inPreview ? ' Stai usando un’anteprima: apri saleemiasim98.github.io/test nel browser.' : '');
+const explain = (e: unknown) => ((e as Error).message ?? String(e)) + (inPreview ? ' Stai usando un’anteprima: apri saleemiasim98.github.io/secondo nel browser.' : '');
 export async function sync(name = nick.value, max = 400): Promise<boolean> {
   if (!name || syncing.value) return false;
   syncing.value = 'Mi collego a chess.com';
