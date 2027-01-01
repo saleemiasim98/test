@@ -4,7 +4,7 @@ import { attackers, colorOf, hanging, inCheck, kingSq, other, parseBoard, sqIdx,
 import type { Analyst } from './engine';
 import { analyze, forSide, meritOf, moveNo, moverOf, sanOf, winPct, type Analysis, type Game } from './game';
 import { KNOW, type Card } from '../data/know';
-import { light, pc, type Habit, type Mood, type Profile } from './coach';
+import { light, pc, type Habit, type Mood, type Profile, type Snapshot } from './coach';
 import { planFor } from './openings';
 import { evText, HABIT, il, itSan, meritText, note, sayMove, type Shape } from './words';
 
@@ -15,7 +15,9 @@ export type ChatCtx = {
   /** Si chiacchiera in generale, senza una posizione davanti. */
   free?: boolean;
   /** L'ultima partita analizzata, raccontata in due righe. */
-  last?: { text: string; id: string } | null;
+  last?: Record<'any' | 'loss' | 'win', { text: string; id: string } | null>;
+  /** Com'era e com'è: le prime partite analizzate contro le ultime. */
+  change?: [Snapshot, Snapshot] | null;
   habits: Habit[]; mood: Mood | null; profile: Profile | null; goal: number;
 };
 export type Answer = { text: string; shapes?: Shape[]; line?: string[]; go?: string };
@@ -67,7 +69,14 @@ export const WORDS: [RegExp, string][] = [
 
 /** Quello che si sa di lui, dai suoi dati: vale ovunque, anche senza una posizione. */
 function personal(t: string, x: ChatCtx): Answer | null {
-  if (x.last && /(ultim\w+|appena).*(partit|giocat|pers|vint)|(partit\w+).*(ultim|appena|ora|oggi|prima)|(perche|come mai|come) (ho|l ho) (pers|vint)|com ?e andat/.test(t) && (x.free || /ultim/.test(t))) return { text: x.last.text, go: 'partita/' + x.last.id };
+  const tale = x.last && (/\bpers[ao]?\b|sconfit/.test(t) ? x.last.loss : /\bvint[ao]?\b|vittori/.test(t) ? x.last.win : x.last.any);
+  if (/(sono|sto) (miglior|peggior|cresc)|(miglior|peggior)at[oa]|progress|faccio passi avanti/.test(t) && (x.change || x.mood?.rating.length)) {
+    const c = x.change, r = x.mood?.rating ?? [], now = r[r.length - 1]?.r, low = Math.min(...r.map((k) => k.r)), n1 = (v: number) => v.toFixed(1).replace('.', ',');
+    if (!c) return { text: `È presto per dirlo con sicurezza: ho analizzato poche partite vecchie. Intanto sei a ${now}, e il tuo punto più basso è stato ${low}${now > low ? `, quindi da lì sei risalito di ${now - low}` : ''}.`, go: 'istruttore' };
+    const [a, b] = c, d = b.errors - a.errors;
+    return { text: `${d < -0.3 ? 'Sì, e si vede.' : d > 0.3 ? 'Nelle ultime partite no, e capita.' : 'Per ora sei stabile.'} Prima facevi ${n1(a.errors)} errori gravi a partita, adesso ${n1(b.errors)}. La precisione è passata da ${Math.round(a.acc)} a ${Math.round(b.acc)} per cento${a.rating && b.rating ? `, e il punteggio medio da ${a.rating} a ${b.rating}` : ''}.`, go: 'istruttore' };
+  }
+  if (tale && /(ultim\w+|appena).*(partit|giocat|pers|vint)|(partit\w+).*(ultim|appena|ora|oggi|prima)|(perche|come mai|come) (ho|l ho) (pers|vint)|com ?e andat/.test(t) && (x.free || /ultim/.test(t))) return { text: tale.text, go: 'partita/' + tale.id };
   if (x.habits[0] && /(mi[oe]i?|quali).*(errore|errori|punt\w* debol|problem|difett|lacun)|(cosa|dove|che) (sto )?sbagli|su cosa (devo )?lavor|debole.*sono|sono debole/.test(t)) {
     const h = x.habits[0], k = x.habits[1];
     return { text: `Quello che ti costa di più è questo: ${HABIT[h.tag].name.toLowerCase()}, ${h.n === 1 ? 'una volta' : h.n + ' volte'} nelle partite analizzate. Prima di ogni mossa chiediti: ${HABIT[h.tag].ask}${k ? ` Subito dopo viene: ${HABIT[k.tag].name.toLowerCase()}.` : ''}`, go: 'allenamento/errori' };
@@ -98,7 +107,7 @@ export function general(q: string, x: ChatCtx): Answer | null {
   if (mine) return mine;
   if (def && (t.length < 45 || /cos ?e|cosa (e|sono|vuol|signif)|che (vuol|signif)|spiega|definizione|come (si fa|funziona)/.test(t)) && !cards(q).some((c) => ['arrocco', 'gdonna', 'finali', 'pedoni'].includes(c.id))) return { text: def[1] };
   const c = cards(q)[0];
-  return c ? { text: c.text } : null;
+  return c ? { text: typeof c.text === 'string' ? c.text : c.text[Math.floor(Math.random() * c.text.length)] } : null;
 }
 /** Domande vicine da proporre quando non si è capito. */
 export function near(q: string): string[] {
@@ -226,17 +235,17 @@ export async function facts(x: ChatCtx): Promise<string> {
 
 /** Per il modello che gira nel browser: è piccolo, quindi poche regole chiare e solo appunti già controllati. */
 export const SMALL = `Sei un istruttore di scacchi italiano e stai chiacchierando a voce con un tuo allievo principiante. Gli dai del tu.
-Rispondi proprio a quello che ha detto, in due o tre frasi semplici e naturali, come un amico. Non salutare ogni volta, non fare elenchi.
+Rispondi proprio a quello che ha detto, in due o tre frasi semplici e naturali, come un amico simpatico. Se ti racconta qualcosa di sé, interessati a quella cosa e fagli una domanda breve, senza riportarlo subito agli scacchi. Non salutare ogni volta, non fare elenchi.
 Di scacchi puoi dire solo quello che c'è negli APPUNTI. Se negli appunti non c'è la risposta, dillo con semplicità e non inventare mosse, nomi o numeri.
 Non parlare del suo punteggio o dei suoi errori se non te lo chiede.`;
 export async function notes(q: string, x: ChatCtx): Promise<string> {
-  const out = cards(q).map((c) => c.text);
+  const out = cards(q).map((c) => (typeof c.text === 'string' ? c.text : c.text[0]));
   const def = WORDS.find(([r]) => r.test(plain(q)));
   if (def) out.push(def[1]);
   if (!x.free) out.push(await facts(x));
   else if (/\b(mi[oe]i?|io|ho|sono|devo|posso|partit\w*)\b/.test(plain(q))) {
     if (x.mood) out.push(`Di lui: ${x.mood.rating.length ? `punteggio ${x.mood.rating[x.mood.rating.length - 1].r}, ` : ''}obiettivo ${x.goal}, ${x.mood.all.n} partite giocate.${x.habits[0] ? ` L'errore che fa di più: ${HABIT[x.habits[0].tag].name.toLowerCase()}.` : ''}`);
-    if (x.last) out.push(`La sua ultima partita: ${x.last.text}`);
+    if (x.last?.any) out.push(`La sua ultima partita: ${x.last.any.text}`);
   }
   return out.length ? out.map((t) => '- ' + t).join('\n') : '- Nessun appunto su questo argomento.';
 }

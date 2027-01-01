@@ -7,7 +7,7 @@ import { getLive } from '../core/engine';
 import { analyze } from '../core/game';
 import { evText, note, sayMove, type Shape } from '../core/words';
 import { brain, ear, inClaude, type Msg, type Tool } from '../platform';
-import { go, goal, habitsNow, lastNow, moodNow, profileNow, say as toast } from '../store';
+import { changeNow, go, goal, habitsNow, lastNow, moodNow, profileNow, say as toast } from '../store';
 import { hush, speak, unlock } from './audio';
 import { Icon } from './bits';
 
@@ -27,7 +27,7 @@ export function useChat(here: () => Here, hands: Hands, log0?: { log: Bubble[]; 
     if (!q || busy) return;
     stop();
     unlock();
-    const c = (ctl.current = new AbortController()), x: ChatCtx = { ...here(), eng: getLive(), habits: habitsNow.value, mood: moodNow.value, profile: profileNow.value, last: lastNow.value, goal: +goal.value };
+    const c = (ctl.current = new AbortController()), x: ChatCtx = { ...here(), eng: getLive(), habits: habitsNow.value, mood: moodNow.value, profile: profileNow.value, last: lastNow.value, change: changeNow.value, goal: +goal.value };
     set((l) => [...l, { who: 'you', text: q }]);
     setBusy(true);
     let text = '';

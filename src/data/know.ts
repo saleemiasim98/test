@@ -1,6 +1,6 @@
 // Quello che l'istruttore sa dire senza aiuti: risposte brevi, a voce, alle domande che fa chi comincia.
 // `q` serve a riconoscere la domanda (testo senza accenti e minuscolo); `ask` è come la si propone a lui.
-export type Card = { id: string; q: RegExp; ask: string; text: string; /** molto precisa: passa davanti alle altre */ top?: true };
+export type Card = { id: string; q: RegExp; ask: string; text: string | string[]; /** molto precisa: passa davanti alle altre */ top?: true };
 const OPEN = 'apertur|inizi|cominci|gioc|fare|faccio|rispond|consigl|contro|difesa|mosse';
 export const KNOW: Card[] = [
   { id: 'nero-e4', top: true, ask: 'Cosa gioco col Nero contro e4?', q: /(nero|ner[ai]|rispond|contro|difend).*\b(e4|e 4|pedone di re)\b|\b(e4|e 4)\b.*(nero|rispond|contro|cosa (faccio|gioco))/, text: 'Contro il pedone in e4 rispondi col pedone in e5: è la più facile da capire. Poi cavallo in c6 per difendere il pedone, cavallo in f6, alfiere in c5 e arrocchi. Una sola attenzione: se vedi la sua donna in h5 e l’alfiere in c4, prima di tutto gioca il pedone in g6.' },
@@ -47,6 +47,14 @@ export const KNOW: Card[] = [
   { id: 'bari', ask: 'Il mio avversario imbrogliava?', q: /\bbar(a|ava|ano|are|i|o)\b|imbrogli|cheat|usa(va)? (il motore|il computer|un bot)/, text: 'Può capitare, ma a questo livello è raro: quasi sempre è solo uno che quella partita ha giocato bene. Se hai un sospetto serio segnalalo su chess.com, controllano loro e se è vero ti ridanno i punti.' },
   { id: 'computer', ask: 'Cosa vuol dire il numero del motore?', q: /(numero|valutazion|motore|stockfish|barra).*(vuol|signif|cos|legg|dice|funzion)|cosa (vuol|signif).*(motore|valutazion|\+1|barra)/, text: 'Il numero dice chi sta meglio, contato in pedoni. Più uno vuol dire che il Bianco sta come se avesse un pedone in più, meno tre che il Nero ha un pezzo di vantaggio. Sotto i mille non farci troppo caso se è meno di due: la partita è ancora tutta da giocare.' },
   { id: 'forte', ask: 'Chi è il più forte di sempre?', q: /(piu forte|migliore|piu bravo|campione).*(sempre|mondo|storia|giocator)|carlsen|kasparov|bobby fischer/, text: 'I nomi sono sempre quelli: Magnus Carlsen, Garry Kasparov e Bobby Fischer. Carlsen ha raggiunto il punteggio più alto di tutti, 2882. Kasparov è rimasto in cima per quasi vent’anni. Fischer ha vinto il mondiale nel 1972 quasi da solo contro tutta la scuola sovietica. Io, per come gioca, scelgo Carlsen.' },
+  { id: 'curiosita', ask: 'Raccontami una curiosità', q: /curiosit|raccontami (qualcosa|una cosa|una storia)|aneddot|sapevi|fatto strano/, text: [
+    'Dopo la prima mossa di tutti e due le posizioni possibili sono già quattrocento. Dopo tre mosse a testa sono milioni. Per questo nessuno, nemmeno il computer, ha mai risolto gli scacchi.',
+    'La donna una volta era il pezzo più debole: si muoveva di una casa sola in diagonale. È diventata così forte solo alla fine del Quattrocento, e all’inizio chiamavano quel gioco nuovo «scacchi della donna impazzita».',
+    'Nel Settecento girava l’Europa un automa che giocava a scacchi, il Turco, e batteva quasi tutti. Dentro c’era nascosto un uomo, un maestro vero.',
+    'La parola scacco matto viene dal persiano «shah mat»: il re è senza scampo.',
+    'La partita più lunga giocata in un torneo è durata 269 mosse, più di venti ore, ed è finita patta. Era Nikolić contro Arsović, a Belgrado nel 1989.',
+    'Nel 1997 il computer Deep Blue ha battuto Kasparov, il campione del mondo. Oggi il motore che hai qui dentro, nel tuo browser, lo batterebbe senza fatica.',
+  ] },
   { id: 'notte', ask: 'Conviene giocare la sera tardi?', q: /(notte|tardi|stanco|sonno)/, text: 'La sera tardi fai qualche problema, non partite classificate. Quando sei stanco la prima cosa che salta è proprio il controllo prima della mossa, cioè quello che ti fa vincere.' },
   { id: 'chi', ask: 'Cosa sai fare?', q: /(chi sei|cosa sai fare|cosa puoi fare|come (ti chiami|funzioni)|a cosa servi|che sai fare|cosa (ti )?posso chieder)/, text: 'Sono il tuo istruttore. Puoi chiedermi di aperture, finali, di come allenarti, delle tue partite e dei tuoi errori. Durante una revisione o in Analisi puoi anche chiedermi della posizione che hai davanti: cosa minaccia, cosa giocherei io, cosa succede se muovi un pezzo.' },
   { id: 'come-stai', ask: 'Come va?', q: /^(ciao |hey |ehi )?(come (va|stai|butta)|tutto bene)/, text: 'Bene, pronto a giocare. E tu? Se hai fatto una partita oggi la guardiamo insieme, altrimenti partiamo da un problema.' },

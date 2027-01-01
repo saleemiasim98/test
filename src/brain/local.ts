@@ -1,6 +1,7 @@
 // Un modello di linguaggio open che gira sulla scheda video, dentro il browser: Gemma 4 E2B di Google (Apache 2.0), con WebLLM.
 // Solo sul sito: il file aperto dal disco non può avviare il suo motore, e dentro Claude il cervello ce lo mette lui.
 import { signal } from '@preact/signals';
+import { SMALL } from '../core/chat';
 import { inClaude } from '../platform';
 
 export type Brain = { s: 'none' } | { s: 'get'; part: number } | { s: 'wake' } | { s: 'ready' } | { s: 'error'; why: string };
@@ -45,7 +46,7 @@ export async function think(net: boolean) {
   if (!web || (mind.value.s !== 'none' && mind.value.s !== 'error') || (!net && (!has() || mind.value.s === 'error'))) return;
   mind.value = has() ? { s: 'wake' } : { s: 'get', part: 0 };
   navigator.storage?.persist?.().catch(() => {});
-  const me = (w = new Worker(new URL('engine/llm/worker.js?1', document.baseURI), { type: 'module' }));
+  const me = (w = new Worker(new URL('engine/llm/worker.js?2', document.baseURI), { type: 'module' }));
   me.onerror = () => { if (w === me) broke('Il cervello non parte in questo browser.'); };
   me.onmessage = ({ data: m }: MessageEvent<Out>) => {
     if (w !== me) return;
@@ -61,7 +62,7 @@ export async function think(net: boolean) {
       m.why ? j.no(new Error(m.why)) : j.ok(j.text);
     }
   };
-  me.postMessage({ t: 'load', model: MODEL });
+  me.postMessage({ t: 'load', model: MODEL, warm: SMALL });
 }
 const bump = (j: Job) => { clearTimeout(j.limit); j.limit = window.setTimeout(() => broke('Il cervello si è bloccato. Riprova.'), 60000); };
 export const pause = () => { stop(); mind.value = { s: 'none' }; };

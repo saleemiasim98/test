@@ -14,5 +14,10 @@ describe('la chat senza aiuti', () => {
   for (const [q, id] of ASK) it(q, () => expect(cards(q)[0]?.id).toBe(id));
   it('le definizioni hanno la precedenza quando si chiede cos’è', () => { expect(general('cos’è una forchetta?', x)?.text).toMatch(/due insieme/); expect(general('cosa vuol dire zugzwang', x)?.text).toMatch(/obbligato/); });
   it('se non capisce non inventa, e propone domande a cui sa rispondere', () => { expect(general('che tempo fa domani a lugano', x)).toBeNull(); const n = near('parlami del re'); expect(n.length).toBe(3); for (const q of n) expect(general(q, x)).not.toBeNull(); });
-  it('ogni scheda risponde alla sua domanda, a parole e senza sigle', () => { for (const c of KNOW) { if (c.ask) expect(cards(c.ask)[0]?.id, c.ask).toBe(c.id); if (c.id !== 'notazione') expect(c.text, c.id).not.toMatch(/\b[CATDR][a-h]?[1-8]?x?[a-h][1-8]\b/); } });
+  it('ogni scheda risponde alla sua domanda, a parole e senza sigle', () => { for (const c of KNOW) { if (c.ask) expect(cards(c.ask)[0]?.id, c.ask).toBe(c.id); if (c.id !== 'notazione') expect([c.text].flat().join(' '), c.id).not.toMatch(/\b[CATDR][a-h]?[1-8]?x?[a-h][1-8]\b/); } });
+});
+describe('quello che sa di lui', () => {
+  const g = (k: string) => ({ id: k, text: k }), y = { ...x, last: { any: g('ultima'), loss: g('persa'), win: g('vinta') } } as unknown as ChatCtx;
+  it('se chiede perché ha perso, racconta una sconfitta', () => { expect(general('perché ho perso l’ultima partita?', y)?.text).toBe('persa'); expect(general('come ho vinto?', y)?.text).toBe('vinta'); expect(general('com’è andata l’ultima partita?', y)?.text).toBe('ultima'); });
+  it('se chiede se è migliorato, confronta prima e adesso', () => { const s = (errors: number, acc: number, rating: number) => ({ from: 0, to: 0, n: 10, gifts: 0, castled: 0, errors, acc, rating }); expect(general('secondo te sono migliorato?', { ...x, change: [s(4, 60, 240), s(2.5, 68, 310)] } as unknown as ChatCtx)?.text).toMatch(/^Sì.*4,0.*2,5.*60 a 68.*240 a 310/); });
 });
