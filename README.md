@@ -8,7 +8,7 @@ Rivede le tue partite di scacchi e ti spiega **perché** una mossa era sbagliata
 
 ## Usarlo
 
-Aprilo qui: **https://saleemiasim98.github.io/secondo/**. Si aggiorna da solo a ogni modifica su `main`, e dal menu di Chrome si può installare come app, sul computer e sul telefono.
+Aprilo qui: **https://saleemiasim98.github.io/test/**. Si aggiorna da solo a ogni modifica su `main`, e dal menu di Chrome si può installare come app, sul computer e sul telefono.
 
 Per usarlo senza sito c'è [`release/Secondo.html`](release/Secondo.html): un file solo, si apre con doppio clic.
 
