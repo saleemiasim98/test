@@ -7,6 +7,7 @@ import { analyze, gameFromPgn, moverOf, splitPgns, upgrade, VERSION, type Analys
 import { getPool } from './core/engine';
 import { badHabits, type Verdict } from './core/home';
 import { drills, mood, profile, habits, type Item } from './core/coach';
+import { HABIT, story } from './core/words';
 import { localDay, streak } from './core/progress';
 
 const ls = {
@@ -81,6 +82,13 @@ export const mine = computed(() => gameList.value.filter((g) => g.me && g.timeCl
 export const items = computed<Item[]>(() => mine.value.flatMap((g) => (analyses.value.has(g.id) ? [{ g, a: analyses.value.get(g.id)! }] : [])));
 export const moodNow = computed(() => mood(mine.value));
 export const profileNow = computed(() => profile(items.value));
+/** L'ultima partita analizzata, in poche parole: serve alla chat. */
+export const lastNow = computed(() => {
+  const g = mine.value.find((x) => analyses.value.has(x.id));
+  if (!g?.me) return null;
+  const a = analyses.value.get(g.id)!, s = story(a, g, g.me);
+  return { id: g.id, text: `L'ultima partita è ${g.outcome === 'win' ? 'una vittoria' : g.outcome === 'loss' ? 'una sconfitta' : 'una patta'} contro ${g.me === 'w' ? g.black : g.white}, col ${g.me === 'w' ? 'Bianco' : 'Nero'}. ${s.lines.join(' ')}${s.lesson ? ` L'errore che è costato di più: ${HABIT[s.lesson.tag].name.toLowerCase()}.` : ''}` };
+});
 export const habitsNow = computed(() => habits(items.value));
 export const drillsNow = computed(() => drills(items.value));
 export const dueNow = computed(() => {

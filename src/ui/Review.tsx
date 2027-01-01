@@ -13,7 +13,7 @@ import { analyses, arrows, askFirst, assign, cast, ensure, failed, games, go, gr
 import { canTalk, hush, knock, knockSan, prepare, say as voiced, source, unlock, utter } from './audio';
 import { Board } from './Board';
 import { Avatar, rouse, Voices } from './Cast';
-import { ChatBar, Handoff, useChat } from './Chat';
+import { ChatBar, After, useChat } from './Chat';
 import { day, Empty, Icon, Mark, Res, useKeys, versus } from './bits';
 import { Engine, Mine, Moves, Player, Report, Rich, River, Settings, useLines, type Cur, type Var } from './parts';
 
@@ -332,7 +332,7 @@ function Room({ g, a, start, refining }: { g: Game; a: Analysis; start: number; 
             <div class="face"><button aria-label="Cambia istruttore" onClick={() => setSheet(true)}><Avatar who={cast.value} /></button><small>{CAST[cast.value].name}</small></div>
             <div class="bubble" aria-live="polite">
               {asked ? (
-                <>{chat.log.slice(-2).map((b, i) => <p key={i} class={b.who}>{b.who === 'coach' ? <Rich t={b.text} spot={setSpot} /> : b.text}{b.more && <Handoff b={b} />}</p>)}{chat.busy && chat.log[chat.log.length - 1]?.who === 'you' && <p class="coach">Ci penso…</p>}</>
+                <>{chat.log.slice(-2).map((b, i) => <p key={i} class={b.who}>{b.who === 'coach' ? <Rich t={b.text} spot={setSpot} /> : b.text}<After b={b} ask={ask} /></p>)}{chat.busy && chat.log[chat.log.length - 1]?.who === 'you' && <p class="coach">Ci penso…</p>}</>
               ) : busy ? <p class="soft">Ci penso…</p> : (
                 <>
                   {say.head && <h2>{say.cls && <Mark c={say.cls} />}<span>{say.head}</span>{!drill && !demo && !ending && <b class={'ev ' + (win >= 55 ? 'up' : win <= 45 ? 'dn' : '')} title="Valutazione del motore: più è sopra lo zero, meglio sta il Bianco">{evText(ev)}</b>}</h2>}

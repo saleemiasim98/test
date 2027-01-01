@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { inClaude } from '../platform';
-import { batch, bundle, dueNow, eraseAll, go, mine, nick, pack, ready, route, say, sound, stopBatch, theme, toast, unpackAll } from '../store';
+import { batch, bundle, cast, dueNow, eraseAll, go, mine, nick, pack, ready, route, say, sound, stopBatch, theme, toast, unpackAll } from '../store';
 import { fresh } from '../update';
 import { VoiceSettings } from './Cast';
+import { CAST } from '../core/cast';
 import { Icon } from './bits';
 import { Games } from './Games';
 import { Home, Welcome } from './Home';
@@ -14,9 +15,11 @@ import { Progress } from './Progress';
 import { Puzzles } from './Puzzles';
 import { Clock, PlayHub, Table } from './Table';
 import { Review } from './Review';
+import { Talk } from './Talk';
+import { Avatar } from './Cast';
 import { Train } from './Train';
 
-const TABS: [string, string, string][] = [['', 'Oggi', 'oggi'], ['gioca', 'Gioca', 'gioca'], ['problemi', 'Problemi', 'problemi'], ['impara', 'Impara', 'impara'], ['partite', 'Partite', 'partite'], ['analisi', 'Analisi', 'analisi'], ['istruttore', 'Progressi', 'progressi']];
+const TABS: [string, string, string][] = [['', 'Oggi', 'oggi'], ['parla', 'Istruttore', 'talk'], ['gioca', 'Gioca', 'gioca'], ['problemi', 'Problemi', 'problemi'], ['impara', 'Impara', 'impara'], ['partite', 'Partite', 'partite'], ['analisi', 'Analisi', 'analisi'], ['istruttore', 'Progressi', 'progressi']];
 /** Sul telefono stanno in basso queste quattro, il resto sotto «Altro». */
 const THUMB = ['', 'partite', 'gioca', 'problemi'];
 export function App() {
@@ -30,7 +33,7 @@ export function App() {
     : top === 'allenamento' ? (sub ? <Train key={r} /> : <Puzzles />)
     : top === 'impara' ? <Learn key={r} sub={sub} arg={arg} />
     : top === 'analisi' ? <Lab /> : top === 'partite' ? <Games />
-    : top === 'istruttore' ? <Progress sub={sub} /> : top === 'info' ? <Info /> : top === 'collega' ? <Welcome /> : <Home />;
+    : top === 'istruttore' ? <Progress sub={sub} /> : top === 'info' ? <Info /> : top === 'parla' ? <Talk /> : top === 'collega' ? <Welcome /> : <Home />;
   const item = ([k, n, ic]: [string, string, string], cls = '') => <a key={k} class={cls} href={'#/' + k} aria-current={tab === k ? 'page' : undefined} onClick={() => setMore(false)}><Icon n={ic} /><span>{n}</span>{k === 'problemi' && due > 0 && <sup>{Math.min(99, due)}</sup>}</a>;
   return (
     <div class="app">
@@ -45,6 +48,7 @@ export function App() {
         {batch.value && <div class="batch"><i style={{ width: (batch.value.done / batch.value.total) * 100 + '%' }} /><span>Analizzo {batch.value.done + 1} di {batch.value.total}. Puoi continuare a usare tutto.</span><button onClick={stopBatch}>Ferma</button></div>}
         <main>{page}</main>
       </div>
+      {ready.value && !['parla', 'partita', 'lezione', 'gioca', 'analisi', 'allenamento', 'problemi'].includes(top) && <a class="callme" href="#/parla" aria-label={'Parla con ' + CAST[cast.value].name}><Avatar who={cast.value} /><span>Chiedi a {CAST[cast.value].name}</span></a>}
       {fresh.value && !toast.value && <div class="toast" role="status"><span>C'è una versione nuova.</span><button onClick={() => location.reload()}>Aggiorna</button></div>}
       {toast.value && <div class={'toast' + (toast.value.bad ? ' bad' : '')} role="status"><span>{toast.value.text}</span><button aria-label="Chiudi" onClick={() => (toast.value = null)}>×</button></div>}
     </div>
@@ -77,7 +81,7 @@ function Info() {
       <h2>Come funziona</h2>
       <p>Le valutazioni sono di Stockfish 19, che gira qui dentro. Le spiegazioni sono calcolate sulla posizione: chi attacca chi, chi riprende, quali linee si aprono. La precisione usa la formula pubblica di Lichess, quindi può differire di qualche punto da quella di chess.com.</p>
       <p>Usami solo a partita finita: durante il gioco sarebbe un aiuto esterno, vietato dal regolamento.</p>
-      <p class="soft">Stockfish e Stockfish.js: GPL-3.0. Voci: ZONOS3-Mini di Zyphra (pesi Apache 2.0, codice MIT). Pezzi: Merida di Armando Hernandez Marroquin e classici di Colin M.L. Burnett. Problemi e nomi delle aperture dalle raccolte libere di Lichess. Caratteri Bodoni Moda e Hanken Grotesk, licenza OFL. Secondo non è collegato a chess.com.</p>
+      <p class="soft">Stockfish e Stockfish.js: GPL-3.0. Voci: ZONOS3-Mini di Zyphra (pesi Apache 2.0, codice MIT). Chat: Gemma 4 di Google con WebLLM (Apache 2.0). Pezzi: Merida di Armando Hernandez Marroquin e classici di Colin M.L. Burnett. Problemi e nomi delle aperture dalle raccolte libere di Lichess. Caratteri Bodoni Moda e Hanken Grotesk, licenza OFL. Secondo non è collegato a chess.com.</p>
     </div>
   );
 }

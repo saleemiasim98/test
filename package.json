@@ -6,12 +6,13 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/single.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/single.mjs && node scripts/llm.mjs",
     "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/bodoni-moda": "^6.0.0",
     "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@mlc-ai/web-llm": "0.2.86",
     "@preact/signals": "^2.12.0",
     "chess.js": "^1.4.0",
     "preact": "^11.3.0"

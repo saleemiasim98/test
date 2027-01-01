@@ -56,6 +56,12 @@ Codice GPL-3.0, come [Stockfish.js](https://github.com/nmrugg/stockfish.js), il 
 
 A ogni push su `main`, `.github/workflows/sito.yml` esegue le prove, costruisce il sito e lo mette online su GitHub Pages. Se una prova fallisce resta online la versione di prima. Da Chrome su Android si può poi installare come app: compare nel menu *Condividi* di chess.com e apre direttamente la partita.
 
+## Chat
+
+Le domande sulla posizione le risolve Stockfish, quelle generali le schede in `src/data/know.ts`, scritte e controllate a mano: funzionano ovunque, telefono compreso. Dal sito, su un computer con una scheda video adatta, si può aggiungere un modello di linguaggio open per chiacchierare liberamente: [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) di Google (Apache 2.0), 2,8 GB, eseguito nel browser da [WebLLM](https://github.com/mlc-ai/web-llm) (Apache 2.0). Riceve solo appunti già verificati, e le frasi con case che non stanno negli appunti vengono tolte.
+
+WebLLM resta alla versione 0.2.86: dalla 0.2.87 in poi, su alcune schede video, i modelli scrivono parole a caso.
+
 ## Voci
 
 Il modello è [ZONOS3-Mini](https://github.com/Zyphra/ZONOS3-Mini) di Zyphra: pesi Apache 2.0, codice MIT. Il motore WebGPU compilato, con licenza e note, è in `vendor/zonos` (commit `9d9dfaa`); i pesi non sono inclusi: il programma li scarica da Hugging Face a una revisione fissa e controlla l'impronta di ogni file. Funziona in Chrome ed Edge con una scheda video recente, anche aprendo il file dal disco. Dentro Claude no, perché lì non si può scaricare niente.

@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import { attackers, colorOf, hanging, inCheck, kingSq, other, parseBoard, sqIdx, sqName, turnOf, type Color } from './board';
 import type { Analyst } from './engine';
 import { analyze, forSide, meritOf, moveNo, moverOf, sanOf, winPct, type Analysis, type Game } from './game';
+import { KNOW, type Card } from '../data/know';
 import { light, pc, type Habit, type Mood, type Profile } from './coach';
 import { planFor } from './openings';
 import { evText, HABIT, il, itSan, meritText, note, sayMove, type Shape } from './words';
@@ -11,11 +12,15 @@ export type ChatCtx = {
   fen: string; me: Color; eng: Analyst; a: Analysis | null; ply: number; g: Game | null;
   /** Se sta cercando la risposta a una domanda, l'indizio da dare al posto della soluzione. */
   quiz: string | null;
+  /** Si chiacchiera in generale, senza una posizione davanti. */
+  free?: boolean;
+  /** L'ultima partita analizzata, raccontata in due righe. */
+  last?: { text: string; id: string } | null;
   habits: Habit[]; mood: Mood | null; profile: Profile | null; goal: number;
 };
-export type Answer = { text: string; shapes?: Shape[]; line?: string[] };
+export type Answer = { text: string; shapes?: Shape[]; line?: string[]; go?: string };
 
-const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+export const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
 const PIECES: Record<string, string> = { cavallo: 'n', cavalli: 'n', alfiere: 'b', torre: 'r', donna: 'q', regina: 'q', re: 'k', pedone: 'p', pedina: 'p' };
 const SIGLE: Record<string, string> = { r: 'k', d: 'q', t: 'r', a: 'b', c: 'n' };
 
@@ -41,7 +46,7 @@ export function readMove(fen: string, text: string): string | null {
   return m ? m.from + m.to + (m.promotion ?? '') : null;
 }
 
-const WORDS: [RegExp, string][] = [
+export const WORDS: [RegExp, string][] = [
   [/forchett|doppio attacco|attacco doppio/, 'Una forchetta è un solo pezzo che ne attacca due insieme. L’avversario può salvarne uno, l’altro è tuo. Il cavallo è il re delle forchette, ma le fanno anche donna e pedoni.'],
   [/inchiod/, 'Un pezzo è inchiodato quando non può spostarsi senza scoprire qualcosa di più prezioso dietro di sé. Se dietro c’è il re, non può proprio muoversi. Il trucco è attaccarlo ancora: non scappa.'],
   [/infilat/, 'L’infilata è il contrario dell’inchiodatura: davanti c’è il pezzo più prezioso. Si sposta, e tu prendi quello dietro.'],
@@ -59,6 +64,48 @@ const WORDS: [RegExp, string][] = [
   [/arrocc/, 'Puoi arroccare se re e torre non si sono mai mossi, se tra loro non c’è niente, se non sei sotto scacco e se il re non passa né arriva su una casa attaccata. Fallo entro la mossa dieci.'],
   [/valor|quanto val|punti (dei|di) pezz/, 'Il pedone vale uno, cavallo e alfiere tre, la torre cinque, la donna nove. Prima di uno scambio fai il conto: cosa do, cosa prendo.'],
 ];
+
+/** Quello che si sa di lui, dai suoi dati: vale ovunque, anche senza una posizione. */
+function personal(t: string, x: ChatCtx): Answer | null {
+  if (x.last && /(ultim\w+|appena).*(partit|giocat|pers|vint)|(partit\w+).*(ultim|appena|ora|oggi|prima)|(perche|come mai|come) (ho|l ho) (pers|vint)|com ?e andat/.test(t) && (x.free || /ultim/.test(t))) return { text: x.last.text, go: 'partita/' + x.last.id };
+  if (x.habits[0] && /(mi[oe]i?|quali).*(errore|errori|punt\w* debol|problem|difett|lacun)|(cosa|dove|che) (sto )?sbagli|su cosa (devo )?lavor|debole.*sono|sono debole/.test(t)) {
+    const h = x.habits[0], k = x.habits[1];
+    return { text: `Quello che ti costa di più è questo: ${HABIT[h.tag].name.toLowerCase()}, ${h.n === 1 ? 'una volta' : h.n + ' volte'} nelle partite analizzate. Prima di ogni mossa chiediti: ${HABIT[h.tag].ask}${k ? ` Subito dopo viene: ${HABIT[k.tag].name.toLowerCase()}.` : ''}`, go: 'allenamento/errori' };
+  }
+  if (x.mood && /(conviene|posso|meglio) .*(giocar|un ?altra|continuar)|gioco ancora|sono stanco|\btilt|faccio un ?altra|ne faccio/.test(t) && !/con (il )?(bianco|nero)|apertur/.test(t)) {
+    const l = light(x.mood);
+    return { text: `${l.title}. ${l.why}` };
+  }
+  if (x.mood && /(come|quanto).*(sto andando|vado|sono messo)|statistic|(quant\w+) (vinc|partite (ho|gioc))|percentual/.test(t)) {
+    const m = x.mood, r = m.rating[m.rating.length - 1]?.r;
+    return { text: `${r ? `Sei a ${r} punti, l'obiettivo è ${x.goal}. ` : ''}Su ${m.all.n} partite fai ${pc(m.all.score)} dei punti: ${pc(m.white.score)} col Bianco e ${pc(m.black.score)} col Nero.${x.habits[0] ? ` Il primo errore da togliere è questo: ${HABIT[x.habits[0].tag].name.toLowerCase()}.` : ''}`, go: 'istruttore' };
+  }
+  if (x.profile && /che (tipo|genere) di giocator|(mio|che) stile/.test(t)) return { text: `${x.profile.type.name}. ${x.profile.type.text}`, go: 'istruttore' };
+  if (x.mood?.rating.length && /(quant\w+|a che|qual\w*).*(punt|elo|rating|obiettiv|tappa|manca)|quanto manca/.test(t)) {
+    const r = x.mood.rating[x.mood.rating.length - 1].r;
+    return { text: `Sei a ${r}, l'obiettivo è ${x.goal}. La prossima tappa è ${Math.floor(r / 100) * 100 + 100}. ${x.habits[0] ? `Ci arrivi soprattutto togliendo un errore: ${HABIT[x.habits[0].tag].name.toLowerCase()}.` : ''}` };
+  }
+  return null;
+}
+/** Le schede che c'entrano con la domanda, dalla più adatta. */
+export function cards(q: string, max = 3): Card[] {
+  const t = plain(q);
+  return KNOW.map((c, i) => ({ c, i, n: (c.q.exec(t)?.[0].length ?? 0) + (c.top && c.q.test(t) ? 100 : 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, max).map((x) => x.c);
+}
+/** Le risposte che non hanno bisogno di una posizione: definizioni, consigli, e quello che si sa di lui. */
+export function general(q: string, x: ChatCtx): Answer | null {
+  const t = plain(q), def = WORDS.find(([r]) => r.test(t)), mine = personal(t, x);
+  if (mine) return mine;
+  if (def && (t.length < 45 || /cos ?e|cosa (e|sono|vuol|signif)|che (vuol|signif)|spiega|definizione|come (si fa|funziona)/.test(t)) && !cards(q).some((c) => ['arrocco', 'gdonna', 'finali', 'pedoni'].includes(c.id))) return { text: def[1] };
+  const c = cards(q)[0];
+  return c ? { text: c.text } : null;
+}
+/** Domande vicine da proporre quando non si è capito. */
+export function near(q: string): string[] {
+  const t = plain(q).split(/\W+/).filter((w) => w.length > 3);
+  const s = KNOW.filter((c) => c.ask).map((c) => ({ a: c.ask, n: t.filter((w) => plain(c.ask + ' ' + c.text).includes(w.slice(0, 6))).length }));
+  return [...s.filter((x) => x.n).sort((a, b) => b.n - a.n), ...s.filter((x) => ['Come arrivo a mille?', 'Come mi alleno?', 'Cosa faccio col Nero in apertura?'].includes(x.a))].map((x) => x.a).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3);
+}
 
 export async function answer(q: string, x: ChatCtx): Promise<Answer | null> {
   const t = plain(q), b = parseBoard(x.fen), turn = turnOf(x.fen), chess = new Chess(x.fen), myTurn = turn === x.me;
@@ -114,22 +161,7 @@ export async function answer(q: string, x: ChatCtx): Promise<Answer | null> {
     const p = planFor(x.a.opening.family, x.me);
     return { text: `Qui siete in una ${x.a.opening.family}, fino alla mossa ${Math.ceil(x.a.book / 2)}. ${p ?? 'Porta fuori cavalli e alfieri, arrocca, e tieni un pedone al centro.'}` };
   }
-  if (/(mio|miei).*(errore|errori|punto debole|problema|difett)|cosa sbaglio|migliorar|su cosa (devo )?lavor/.test(t) && x.habits[0]) {
-    const h = x.habits[0], k = x.habits[1];
-    return { text: `Quello che ti costa di più è questo: ${HABIT[h.tag].name.toLowerCase()}, ${h.n === 1 ? 'una volta' : h.n + ' volte'} nelle partite analizzate. Prima di ogni mossa chiediti: ${HABIT[h.tag].ask}${k ? ` Subito dopo viene: ${HABIT[k.tag].name.toLowerCase()}.` : ''}` };
-  }
-  if (/(conviene|posso|meglio) .*(giocar|un altra|continuar)|gioco ancora|sono stanco|tilt/.test(t) && x.mood) {
-    const l = light(x.mood);
-    return { text: `${l.title}. ${l.why}` };
-  }
-  if (/che (tipo|genere) di giocator|mio stile/.test(t) && x.profile) return { text: `${x.profile.type.name}. ${x.profile.type.text}` };
-  if (/\b(mille|1000|obiettivo|punteggio|elo)\b/.test(t) && x.mood?.rating.length) {
-    const r = x.mood.rating[x.mood.rating.length - 1].r;
-    return { text: `Sei a ${r}, l'obiettivo è ${x.goal}. La prossima tappa è ${Math.floor(r / 100) * 100 + 100}. ${x.habits[0] ? `Ci arrivi soprattutto togliendo un errore: ${HABIT[x.habits[0].tag].name.toLowerCase()}.` : ''}` };
-  }
-  if (/(faccio schifo|sono (scarso|negato|una frana)|non ce la faccio|mollo)/.test(t)) return { text: `No. ${x.profile && x.profile.lost.gift ? `Guarda i fatti: ${x.profile.lost.gift} delle tue ${x.profile.lost.n} sconfitte sono nate da una mossa sola, da una posizione buona.` : 'A questo livello le partite si decidono su una o due sviste, non sul talento.'} Vuol dire che giochi già bene per gran parte del tempo. Manca un controllo, non la testa.` };
   if (/arrocc/.test(t) && /posso|si puo|perche|riesco/.test(t)) return { text: castle(x.fen, x.me) };
-  if (def && t.length < 40) return { text: def[1] };
   return null;
 }
 const arrow = (u: string, kind: 'good' | 'bad'): Shape => ({ from: sqIdx(u.slice(0, 2)), to: sqIdx(u.slice(2, 4)), kind });
@@ -190,6 +222,38 @@ export async function facts(x: ChatCtx): Promise<string> {
   if (x.mood) out.push(`Rendimento: ${pc(x.mood.all.score)} dei punti su ${x.mood.all.n} partite. Obiettivo ${x.goal}.`);
   if (x.quiz) out.push(`ATTENZIONE: in questo momento sta cercando da solo la mossa giusta. Non rivelarla e non disegnarla, nemmeno in parte, a meno che chieda chiaramente la soluzione. Indizio che puoi usare: ${x.quiz}`);
   return out.join('\n');
+}
+
+/** Per il modello che gira nel browser: è piccolo, quindi poche regole chiare e solo appunti già controllati. */
+export const SMALL = `Sei un istruttore di scacchi italiano e stai chiacchierando a voce con un tuo allievo principiante. Gli dai del tu.
+Rispondi proprio a quello che ha detto, in due o tre frasi semplici e naturali, come un amico. Non salutare ogni volta, non fare elenchi.
+Di scacchi puoi dire solo quello che c'è negli APPUNTI. Se negli appunti non c'è la risposta, dillo con semplicità e non inventare mosse, nomi o numeri.
+Non parlare del suo punteggio o dei suoi errori se non te lo chiede.`;
+export async function notes(q: string, x: ChatCtx): Promise<string> {
+  const out = cards(q).map((c) => c.text);
+  const def = WORDS.find(([r]) => r.test(plain(q)));
+  if (def) out.push(def[1]);
+  if (!x.free) out.push(await facts(x));
+  else if (/\b(mi[oe]i?|io|ho|sono|devo|posso|partit\w*)\b/.test(plain(q))) {
+    if (x.mood) out.push(`Di lui: ${x.mood.rating.length ? `punteggio ${x.mood.rating[x.mood.rating.length - 1].r}, ` : ''}obiettivo ${x.goal}, ${x.mood.all.n} partite giocate.${x.habits[0] ? ` L'errore che fa di più: ${HABIT[x.habits[0].tag].name.toLowerCase()}.` : ''}`);
+    if (x.last) out.push(`La sua ultima partita: ${x.last.text}`);
+  }
+  return out.length ? out.map((t) => '- ' + t).join('\n') : '- Nessun appunto su questo argomento.';
+}
+/** Toglie quello che il modello si è inventato: le frasi con case che non stanno negli appunti, e i giri a vuoto. */
+export function honest(text: string, known: string): string {
+  const t = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/[*_#`]+/g, '').replace(/^\s*[-•]\s*/gm, '').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim();
+  const ok = new Set((known.toLowerCase().match(/\b[a-h][1-8]\b/g) ?? [])), seen = new Set<string>(), out: string[] = [];
+  for (const s of t.match(/[^.!?]+[.!?]*/g) ?? []) {
+    const k = plain(s).slice(0, 60);
+    if (seen.has(k)) break;
+    seen.add(k);
+    if ((s.toLowerCase().match(/\b[a-h][1-8]\b/g) ?? []).every((c) => ok.has(c))) out.push(s.trim());
+    if (out.length === 5) break;
+  }
+  // una frase lasciata a metà dal limite di lunghezza non si legge
+  if (out.length > 1 && !/[.!?]$/.test(out[out.length - 1])) out.pop();
+  return out.join(' ');
 }
 
 /** Prompt completo da portare in una chat di Claude quando il programma gira fuori da Claude. */
